@@ -93,15 +93,44 @@ async function discoverGroups(groupsSet) {
   }
 }
 
+async function syncShopsChart(groupsSet, chartMap) {
+  const chartPath = path.join(__dirname, 'data', 'chart_names.json');
+  if (!fs.existsSync(chartPath)) return;
+  const entries = JSON.parse(fs.readFileSync(chartPath, 'utf8'));
+  for (const entry of entries) {
+    const name = typeof entry === 'string' ? entry : entry.name;
+    const pos = typeof entry === 'object' && entry.pos ? entry.pos : 0;
+    if (!name) continue;
+    try {
+      const res = await vk('groups.search', { q: name, count: 3 });
+      await sleep(350);
+      const items = res.items || [];
+      const exact = items.find((g) => g.name.toLowerCase() === name.toLowerCase()) || items[0];
+      if (exact) {
+        const gid = String(exact.id);
+        groupsSet.add(gid);
+        chartMap.set(gid, { chart: pos || 1, chart_stage: '01.11-31.12.26' });
+      }
+    } catch (e) {
+      console.error(`Поиск чарта "${name}":`, e.message);
+    }
+  }
+}
+
 async function runOnce() {
   const groupsArr = JSON.parse(fs.readFileSync(GROUPS_PATH, 'utf8'));
   const groupsSet = new Set(groupsArr.map(String));
+  const chartMap = new Map();
 
   if (sb.isConfigured()) {
     const dbGroups = await sb.getGroups();
-    for (const g of dbGroups) groupsSet.add(String(g.id));
+    for (const g of dbGroups) {
+      groupsSet.add(String(g.id));
+      if (g.chart > 0) chartMap.set(String(g.id), { chart: g.chart, chart_stage: g.chart_stage || '' });
+    }
   }
 
+  await syncShopsChart(groupsSet, chartMap);
   await discoverGroups(groupsSet);
   const allGroups = [...groupsSet];
   fs.writeFileSync(GROUPS_PATH, JSON.stringify(allGroups, null, 2), 'utf8');
@@ -130,10 +159,13 @@ async function runOnce() {
       const g = gInfoRes.groups ? gInfoRes.groups[0] : gInfoRes[0];
       if (!g) continue;
 
+      const ch = chartMap.get(String(g.id)) || { chart: 0, chart_stage: '' };
       updatedGroups.push({
         id: String(g.id),
         name: g.name || '',
         members: g.members_count || 0,
+        chart: ch.chart,
+        chart_stage: ch.chart_stage,
         updated_at: now,
       });
 
@@ -199,8 +231,8 @@ async function runOnce() {
           sku: ozon.sku,
           grp: g.name,
           members,
-          chart: prev?.chart || 0,
-          chart_stage: prev?.chart_stage || '',
+          chart: prev?.chart || ch.chart || 0,
+          chart_stage: prev?.chart_stage || ch.chart_stage || '',
           measures: (prev?.measures || 0) + 1,
           last_ts: now,
         };
