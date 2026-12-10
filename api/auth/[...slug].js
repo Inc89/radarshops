@@ -44,6 +44,7 @@ module.exports = async (req, res) => {
 
   if (pathname === '/auth/api/stats') {
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-store, max-age=0');
     if (sb.isConfigured()) {
       try {
         const [shopsAll, groupsAll] = await Promise.all([
