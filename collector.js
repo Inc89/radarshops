@@ -93,13 +93,33 @@ async function discoverGroups(groupsSet) {
   }
 }
 
+async function fetchChartFromAdBlogger() {
+  const entries = [];
+  try {
+    const html = await fetch('https://adbloggers-landing.ktsprod.ru/').then((r) => r.text());
+    const rx = /Cell_root_column-name[^"]*"><div class="Cell_inner___G8H_">([^<]+)<\/div>/g;
+    let pos = 1;
+    for (const m of html.matchAll(rx)) {
+      const name = m[1].trim();
+      if (name) entries.push({ name, pos: pos++ });
+    }
+  } catch (e) {
+    console.error('Ошибка загрузки Шопс Чарта:', e.message);
+  }
+  return entries;
+}
+
 async function syncShopsChart(groupsSet, chartMap) {
+  const entries = await fetchChartFromAdBlogger();
   const chartPath = path.join(__dirname, 'data', 'chart_names.json');
-  if (!fs.existsSync(chartPath)) return;
-  const entries = JSON.parse(fs.readFileSync(chartPath, 'utf8'));
+  if (fs.existsSync(chartPath)) {
+    const local = JSON.parse(fs.readFileSync(chartPath, 'utf8'));
+    for (const item of local) entries.push(typeof item === 'string' ? { name: item, pos: 1 } : item);
+  }
+  console.log(`Найдено в Шопс Чарте: ${entries.length}`);
   for (const entry of entries) {
-    const name = typeof entry === 'string' ? entry : entry.name;
-    const pos = typeof entry === 'object' && entry.pos ? entry.pos : 0;
+    const name = entry.name;
+    const pos = entry.pos || 1;
     if (!name) continue;
     try {
       const res = await vk('groups.search', { q: name, count: 3 });
@@ -109,7 +129,7 @@ async function syncShopsChart(groupsSet, chartMap) {
       if (exact) {
         const gid = String(exact.id);
         groupsSet.add(gid);
-        chartMap.set(gid, { chart: pos || 1, chart_stage: '01.11-31.12.26' });
+        chartMap.set(gid, { chart: pos, chart_stage: '01.11-31.12.26' });
       }
     } catch (e) {
       console.error(`Поиск чарта "${name}":`, e.message);
