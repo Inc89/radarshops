@@ -1,6 +1,6 @@
-const fs = require('fs');
-const path = require('path');
-const { chromium } = require('playwright');
+import fs from 'fs';
+import path from 'path';
+import { chromium } from 'playwright';
 
 async function main() {
   const browser = await chromium.launch({ headless: true });
@@ -48,7 +48,7 @@ async function main() {
   }
 
   await browser.close();
-  const outPath = path.join(__dirname, 'data', 'chart_names.json');
+  const outPath = path.join(process.cwd(), 'data', 'chart_names.json');
   fs.writeFileSync(outPath, JSON.stringify([...collected.values()], null, 2), 'utf8');
   console.log(`Сохранено в ${outPath}: ${collected.size}`);
 }
