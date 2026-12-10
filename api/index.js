@@ -15,8 +15,8 @@ function loadShops() {
 
 module.exports = (req, res) => {
   const parsed = url.parse(req.url, true);
-  const pathname = parsed.pathname;
   const q = parsed.query;
+  const pathname = q.__path ? String(q.__path) : parsed.pathname;
 
   if (pathname === '/' || pathname === '/index.html') {
     res.setHeader('Content-Type', 'text/html; charset=utf-8');

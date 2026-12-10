@@ -6,6 +6,6 @@
     }
   },
   "rewrites": [
-    { "source": "/auth/(.*)", "destination": "/api/index.js" }
+    { "source": "/auth/:path*", "destination": "/api/index.js?__path=/auth/:path*" }
   ]
 }
