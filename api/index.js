@@ -18,6 +18,16 @@ module.exports = (req, res) => {
   const pathname = parsed.pathname;
   const q = parsed.query;
 
+  if (pathname === '/' || pathname === '/index.html') {
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    return res.end(fs.readFileSync(path.join(process.cwd(), 'radarshops_landing.html'), 'utf8'));
+  }
+
+  if (pathname === '/app' || pathname === '/app/' || pathname === '/app/index.html') {
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    return res.end(fs.readFileSync(path.join(process.cwd(), 'radarshops_app.html'), 'utf8'));
+  }
+
   if (pathname === '/auth/login') {
     res.writeHead(302, { Location: '/app/' });
     return res.end();

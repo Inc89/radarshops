@@ -1,9 +1,6 @@
 {
   "version": 2,
   "rewrites": [
-    { "source": "/", "destination": "/radarshops_landing.html" },
-    { "source": "/app", "destination": "/radarshops_app.html" },
-    { "source": "/app/", "destination": "/radarshops_app.html" },
-    { "source": "/auth/(.*)", "destination": "/api/index.js" }
+    { "source": "/(.*)", "destination": "/api/index.js" }
   ]
 }
