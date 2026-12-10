@@ -1,0 +1,544 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Радар шопсов</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="/icon.png">
+<style>
+:root{
+  --bg:#ebedf0;--card:#fff;--card2:#f5f6f8;--ink:#000;--ink2:#2c2d2e;--muted:#818c99;--muted2:#99a2ad;
+  --line:#dce1e6;--acc:#0077ff;--acc-h:#0069e0;--acc-soft:#e5f1ff;--acc-ink:#2a5885;
+  --pos:#4bb34b;--pos-soft:#e5f5e5;--hot:#ff6b00;--hot-soft:#fff0e5;--vir:#8c43ea;--vir-soft:#f2eafd;
+  --gold:#e8a400;--gold-soft:#fff6dc;--neg:#e64646;--shadow:0 1px 2px rgba(0,0,0,.06),0 0 0 .5px rgba(0,0,0,.05);
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0a0a0a;--card:#19191a;--card2:#232324;--ink:#e1e3e6;--ink2:#e1e3e6;--muted:#76787a;--muted2:#6d7175;
+  --line:#363738;--acc:#3f8ae0;--acc-h:#5a9be6;--acc-soft:#1c2a3b;--acc-ink:#71aaeb;
+  --pos-soft:#1d2e1d;--hot-soft:#3a2614;--vir-soft:#2a1e3d;--gold-soft:#352b10;--shadow:0 0 0 .5px rgba(255,255,255,.08)}}
+:root[data-theme="dark"]{
+  --bg:#0a0a0a;--card:#19191a;--card2:#232324;--ink:#e1e3e6;--ink2:#e1e3e6;--muted:#76787a;--muted2:#6d7175;
+  --line:#363738;--acc:#3f8ae0;--acc-h:#5a9be6;--acc-soft:#1c2a3b;--acc-ink:#71aaeb;
+  --pos-soft:#1d2e1d;--hot-soft:#3a2614;--vir-soft:#2a1e3d;--gold-soft:#352b10;--shadow:0 0 0 .5px rgba(255,255,255,.08)}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.42 -apple-system,BlinkMacSystemFont,"Roboto","Helvetica Neue",Arial,sans-serif}
+a{color:var(--acc);text-decoration:none} a:hover{text-decoration:underline}
+button,input,select{font:inherit;color:inherit}
+.num{font-variant-numeric:tabular-nums}
+
+/* шапка */
+.top{position:sticky;top:0;z-index:20;background:var(--card);border-bottom:.5px solid var(--line);box-shadow:0 1px 0 rgba(0,0,0,.02)}
+.top-in{max-width:1240px;margin:auto;height:52px;padding:0 16px;display:flex;align-items:center;gap:12px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:16px;color:var(--ink);letter-spacing:-.1px}
+.logo:hover{text-decoration:none}
+.logo i{width:30px;height:30px;border-radius:9px;background:var(--acc);display:grid;place-items:center;flex:none}
+.top .sp{flex:1}
+.plan{font-size:13px;color:var(--muted);white-space:nowrap}
+.plan b{color:var(--ink);font-weight:500}
+.me{display:flex;align-items:center;gap:8px;padding:4px 10px 4px 4px;border-radius:20px;border:0;background:none;cursor:pointer}
+.me:hover{background:var(--card2)}
+.me img,.me .ava{width:30px;height:30px;border-radius:50%;object-fit:cover;background:var(--acc-soft);display:grid;place-items:center;color:var(--acc);font-weight:600;font-size:13px;font-style:normal;text-transform:uppercase;flex:none}
+.me span{font-weight:500;max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* кнопки */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:36px;padding:0 16px;border-radius:8px;border:0;
+  background:var(--acc);color:#fff;font-weight:500;cursor:pointer;white-space:nowrap;text-decoration:none!important}
+.btn:hover{background:var(--acc-h)} .btn.lg{height:44px;padding:0 22px;font-size:15px;border-radius:10px}
+.btn.sec{background:var(--acc-soft);color:var(--acc-ink)} .btn.sec:hover{filter:brightness(.97)}
+.btn.ghost{background:none;color:var(--acc);padding:0 10px} .btn.ghost:hover{background:var(--acc-soft)}
+.btn.sm{height:30px;padding:0 12px;font-size:13px}
+.btn:disabled{opacity:.5;cursor:default}
+
+/* раскладка */
+.wrap{max-width:1240px;margin:0 auto;padding:16px;display:grid;grid-template-columns:268px minmax(0,1fr);gap:16px;align-items:start}
+.panel{background:var(--card);border-radius:12px;box-shadow:var(--shadow)}
+main{min-width:0}
+.side{position:sticky;top:68px;padding:6px 0 12px}
+.side h3{margin:0;padding:12px 16px 4px;font-size:13px;font-weight:500;color:var(--muted);text-transform:none}
+.side .grp{padding:4px 16px 8px}
+.side select,.side input[type=search]{width:100%;height:36px;border-radius:8px;border:.5px solid var(--line);background:var(--card2);padding:0 10px;outline:0}
+.side select:focus,.side input:focus{border-color:var(--acc)}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{height:30px;padding:0 11px;border-radius:15px;border:0;background:var(--card2);cursor:pointer;font-size:13px}
+.seg button.on{background:var(--acc);color:#fff}
+.chk{display:flex;align-items:center;gap:10px;padding:7px 16px;cursor:pointer;user-select:none}
+.chk:hover{background:var(--card2)}
+.chk input{width:18px;height:18px;accent-color:var(--acc);margin:0}
+.chk small{display:block;color:var(--muted);font-size:12px}
+.side .sep{height:.5px;background:var(--line);margin:8px 16px}
+.side .reset{margin:4px 16px 0;width:calc(100% - 32px)}
+.filters-btn{display:none}
+
+/* KPI */
+.kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:14px 4px}
+.kpi{padding:0 14px;border-left:.5px solid var(--line)} .kpi:first-child{border-left:0}
+.kpi b{display:block;font-size:20px;font-weight:600;letter-spacing:-.3px}
+.kpi span{color:var(--muted);font-size:12.5px}
+
+/* вкладки */
+.tabs{display:flex;gap:2px;padding:0 8px;border-bottom:.5px solid var(--line);overflow-x:auto;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tabs button{position:relative;height:48px;padding:0 12px;border:0;background:none;cursor:pointer;color:var(--muted);font-weight:500;white-space:nowrap}
+.tabs button.on{color:var(--ink)}
+.tabs button.on:after{content:"";position:absolute;left:12px;right:12px;bottom:0;height:2px;border-radius:2px;background:var(--acc)}
+.tool{display:flex;gap:8px;align-items:center;padding:10px 12px;flex-wrap:wrap}
+.search{flex:1;min-width:180px;position:relative}
+.search input{width:100%;height:36px;border-radius:8px;border:0;background:var(--card2);padding:0 12px 0 34px;outline:0}
+.search input:focus{box-shadow:0 0 0 1px var(--acc) inset}
+.search svg{position:absolute;left:10px;top:10px;color:var(--muted2)}
+.tool select{height:36px;border-radius:8px;border:0;background:var(--card2);padding:0 10px;outline:0;cursor:pointer}
+.view{display:flex;background:var(--card2);border-radius:8px;padding:2px}
+.view button{width:34px;height:32px;border:0;border-radius:6px;background:none;cursor:pointer;color:var(--muted);display:grid;place-items:center}
+.view button.on{background:var(--card);color:var(--acc);box-shadow:var(--shadow)}
+.count{padding:0 16px 10px;color:var(--muted);font-size:13px}
+
+/* карточки */
+.list{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:10px;margin-top:10px}
+.shop{background:var(--card);border-radius:12px;box-shadow:var(--shadow);padding:12px;display:grid;grid-template-columns:60px minmax(0,1fr);gap:4px 12px}
+.th{width:60px;height:76px;border-radius:8px;overflow:hidden;background:var(--card2);display:block;position:relative}
+.th img{width:100%;height:100%;object-fit:cover;display:block}
+.hd{min-width:0}
+.ttl{font-weight:600;font-size:14.5px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:var(--ink)}
+.ttl:hover{color:var(--acc);text-decoration:none}
+.by{margin-top:3px;color:var(--muted);font-size:12.5px;display:flex;gap:4px;align-items:center;min-width:0}
+.by a{color:var(--acc-ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:62%}
+.tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.tag{font-size:11.5px;font-weight:600;line-height:20px;height:20px;padding:0 7px;border-radius:5px;white-space:nowrap}
+.tag.hot{background:var(--hot-soft);color:var(--hot)} .tag.vir{background:var(--vir-soft);color:var(--vir)}
+.tag.chart{background:var(--gold-soft);color:#b07d00} .tag.young{background:var(--pos-soft);color:#2f8a2f}
+.tag.old{background:var(--card2);color:var(--muted)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .tag.chart{color:var(--gold)} :root:not([data-theme="light"]) .tag.young{color:var(--pos)}}
+:root[data-theme="dark"] .tag.chart{color:var(--gold)} :root[data-theme="dark"] .tag.young{color:var(--pos)}
+.stats{grid-column:1/-1;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));margin-top:8px;background:var(--card2);border-radius:10px;padding:8px 2px}
+.st{padding:0 8px;border-left:.5px solid var(--line);min-width:0}
+.st:first-child{border-left:0}
+.st b{display:block;font-size:15.5px;font-weight:650;letter-spacing:-.2px;white-space:nowrap}
+.st span{display:block;font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.st.up b{color:var(--pos)} .st.pot b{color:var(--acc)}
+.st.pot .bar{height:3px;border-radius:2px;background:var(--line);margin-top:3px;overflow:hidden}
+.st.pot .bar i{display:block;height:100%;background:var(--acc)}
+.meta{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:8px;color:var(--muted);font-size:12.5px;align-items:center}
+.meta .ic{display:inline-flex;align-items:center;gap:3px}
+.meta svg{width:14px;height:14px;opacity:.8}
+.meta .sp{flex:1}
+.meta a{font-weight:500}
+.auth{grid-column:1/-1;font-size:12.5px;margin-top:2px}
+.auth summary{cursor:pointer;color:var(--acc-ink);list-style:none;display:inline}
+.auth summary::-webkit-details-marker{display:none}
+.auth .al{display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:6px}
+
+/* таблица */
+.tbl{margin-top:10px;overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{position:sticky;top:0;background:var(--card);text-align:right;font-weight:500;color:var(--muted);padding:10px 8px;border-bottom:.5px solid var(--line);white-space:nowrap;cursor:pointer}
+th:nth-child(2),th:nth-child(3){text-align:left}
+td{padding:7px 8px;border-bottom:.5px solid var(--line);text-align:right;white-space:nowrap}
+td:nth-child(2),td:nth-child(3){text-align:left;white-space:normal}
+tr:hover td{background:var(--card2)}
+td .mini{width:34px;height:42px;border-radius:6px;object-fit:cover;background:var(--card2);display:block}
+td .t2{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;max-width:320px;color:var(--ink);font-weight:500}
+td .g2{color:var(--acc-ink);display:block;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+td small{color:var(--muted)}
+td.up{color:var(--pos);font-weight:600} td.pot{color:var(--acc);font-weight:700}
+th.on{color:var(--acc)}
+
+.more{display:flex;justify-content:center;padding:16px}
+.empty{padding:40px 16px;text-align:center;color:var(--muted)}
+
+/* экраны входа и оплаты */
+.hero{max-width:880px;margin:28px auto;padding:0 16px}
+.hero .panel{padding:32px}
+.hero h1{margin:0 0 10px;font-size:28px;line-height:1.2;letter-spacing:-.4px}
+.hero p.lead{margin:0 0 22px;color:var(--muted);font-size:16px}
+.feat{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:22px 0}
+.feat div{background:var(--card2);border-radius:10px;padding:14px}
+.feat b{display:block;margin-bottom:4px}
+.feat span{color:var(--muted);font-size:13px}
+.note{color:var(--muted);font-size:13px;margin-top:12px}
+.price{font-size:30px;font-weight:700;letter-spacing:-.5px}
+.price small{font-size:15px;color:var(--muted);font-weight:400}
+.form{display:grid;gap:12px;max-width:420px;margin-top:16px}
+.form input[type=email]{height:44px;border-radius:10px;border:.5px solid var(--line);background:var(--card2);padding:0 12px;outline:0}
+.form input[type=email]:focus{border-color:var(--acc)}
+.form label{display:flex;gap:10px;align-items:flex-start;font-size:13px;color:var(--muted);cursor:pointer}
+.form label input{margin-top:2px;width:18px;height:18px;accent-color:var(--acc);flex:none}
+.err{color:var(--neg);font-size:13px;min-height:18px}
+
+/* лист аккаунта */
+.sheet{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.4);display:none;align-items:flex-start;justify-content:center;padding:70px 16px 16px}
+.sheet.on{display:flex}
+.sheet .panel{width:100%;max-width:440px;padding:20px;max-height:calc(100vh - 90px);overflow:auto}
+.sheet h2{margin:0 0 4px;font-size:18px}
+.row{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:.5px solid var(--line)}
+.row span{color:var(--muted)}
+.x{float:right;border:0;background:none;font-size:22px;line-height:1;color:var(--muted);cursor:pointer;padding:0 4px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#2c2d2e;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;z-index:60;display:none;max-width:calc(100% - 32px)}
+.trialbar{background:var(--acc-soft);color:var(--acc-ink);font-size:13px;text-align:center;padding:8px 16px}
+.trialbar a{font-weight:600}
+footer{max-width:1240px;margin:8px auto 32px;padding:0 16px;color:var(--muted);font-size:12.5px;display:flex;gap:14px;flex-wrap:wrap}
+footer a{color:var(--muted)}
+
+@media (max-width:980px){
+  .wrap{grid-template-columns:minmax(0,1fr)}
+  .side{position:static;display:none} .side.open{display:block}
+  .filters-btn{display:inline-flex}
+  .kpis{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:12px}
+  .kpi:nth-child(4){border-left:0}
+}
+@media (max-width:560px){
+  .wrap{padding:10px}
+  .list{grid-template-columns:1fr}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr))} .kpi:nth-child(3),.kpi:nth-child(5){border-left:0} .kpi:nth-child(4){border-left:.5px solid var(--line)}
+  .stats{grid-template-columns:repeat(5,minmax(0,1fr))} .st{padding:0 5px} .st b{font-size:14px} .st span{font-size:10.5px}
+  .feat{grid-template-columns:1fr} .hero .panel{padding:22px} .hero h1{font-size:23px}
+  .plan{display:none} .me span{display:none}
+}
+.extbar{background:linear-gradient(90deg,#0077ff,#3f8ae0);color:#fff;font-size:14px}
+.extbar-in{max-width:1240px;margin:auto;padding:9px 16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.extbar b{font-weight:600}.extbar span{flex:1;min-width:220px;opacity:.95}
+.extbar a.go{display:inline-flex;align-items:center;gap:6px;background:#fff;color:#0077ff;font-weight:600;height:32px;padding:0 14px;border-radius:8px;text-decoration:none;white-space:nowrap}
+.extbar a.go:hover{background:#e5f1ff;text-decoration:none}
+.extbar button{border:0;background:none;color:#fff;opacity:.75;font-size:20px;line-height:1;cursor:pointer;padding:0 4px}.extbar button:hover{opacity:1}
+.rest-h{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:22px 2px 0;padding-top:14px;border-top:1px solid #dce1e6;font-size:15px}.rest-h span{color:#818c99;font-size:13px}
+</style>
+</head>
+<body>
+<header class="top"><div class="top-in">
+  <a class="logo" href="/app/" target="_self"><i style="background:none"><img src="/icon.png" width="30" height="30" alt="" style="display:block;border-radius:9px"></i>Радар шопсов</a>
+  <a class="btn ghost sm" id="mycab" href="/app/my/" hidden>Мой кабинет</a>
+  <a class="btn ghost sm" id="admcab" href="/app/admin/" hidden>Все пользователи</a>
+  <div class="sp"></div>
+  <div class="plan" id="plan"></div>
+  <div id="who"></div>
+</div></header>
+<div class="extbar" id="extbar"><div class="extbar-in"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex:none"><path d="M12 3v12M7 10l5 5 5-5M4 19h16"/></svg><span><b>Расширение «Шопс Радар» для VK AdBlogger</b> — доход, клики и заказы по каждому шопсу, свободные места в группах и вся статистика в личном кабинете.</span><a class="go" href="https://chromewebstore.google.com/detail/ekdknofpclepbeiemdiolgiifclhenjo" target="_blank" rel="noopener">Установить бесплатно</a><button id="extx" title="Скрыть" aria-label="Скрыть">×</button></div></div>
+<div class="trialbar" id="trialbar" hidden></div>
+<div id="root"><div class="empty">Загрузка…</div></div>
+<footer><span>© 2026 Радар шопсов</span><a href="/oferta.html">Оферта</a><a href="/privacy.html">Политика конфиденциальности</a><span id="upd"></span></footer>
+
+<div class="sheet" id="sheet"><div class="panel" id="sheetBody"></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const VK='https://vk.com/';
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const sp=n=>String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g,' ');
+function fmt(n){n=+n||0;const a=Math.abs(n);
+  if(a>=1e6)return (n/1e6).toFixed(a>=1e7?0:1).replace('.',',').replace(',0','')+'M';
+  if(a>=1e4)return Math.round(n/1e3)+'K';
+  if(a>=1e3)return (n/1e3).toFixed(1).replace('.',',').replace(',0','')+'K';
+  return String(Math.round(n))}
+const ages=h=>h<1?Math.max(1,Math.round(h*60))+' мин':h<48?Math.round(h)+' ч':Math.round(h/24)+' дн';
+const plural=(n,a,b,c)=>{n=Math.abs(n)%100;const m=n%10;return n>10&&n<20?c:m>1&&m<5?b:m===1?a:c};
+const dateStr=t=>new Date(t*1000).toLocaleDateString('ru-RU',{day:'numeric',month:'long'});
+function toast(t,ms=3500){const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(e._t);e._t=setTimeout(()=>e.style.display='none',ms)}
+async function api(path,body){
+  const o=body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),credentials:'same-origin'}:{credentials:'same-origin'};
+  const r=await fetch(path,o);let j={};try{j=await r.json()}catch(e){}
+  return {status:r.status,data:j}}
+
+const I={
+  eye:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
+  like:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20s-7-4.4-9-8.6C1.6 8.3 3.5 5 6.8 5c2 0 3.4 1.2 5.2 3 1.8-1.8 3.2-3 5.2-3 3.3 0 5.2 3.3 3.8 6.4-2 4.2-9 8.6-9 8.6z"/></svg>',
+  com:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>',
+  rep:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 5l7 7-7 7M21 12H9a6 6 0 0 0-6 6"/></svg>',
+  clock:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+  users:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0M17 4a4 4 0 0 1 0 8M22 21a7 7 0 0 0-4-6.3"/></svg>',
+  grid:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>',
+  table:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>',
+  search:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>',
+};
+
+let ME=null,STATS=null;
+const DEF={tab:'all',sort:'p',age:0,mem:0,hot:0,viral:0,chart:0,q:'',view:'cards'};
+let F=Object.assign({},DEF);
+let rows=[],authors={},page=1,total=0,loading=false;
+/* «остальные»: если галочки дали мало шопсов, ниже идут прочие с теми же возрастом/подписчиками/поиском */
+let rest=[],restPage=0,restTotal=0;
+const hasFlags=()=>!!(F.hot||F.viral||F.chart);
+
+/* состояние фильтров живёт в адресе — ссылку можно сохранить или переслать */
+function readHash(){const h=new URLSearchParams(location.hash.slice(1));
+  for(const k in DEF){if(h.has(k))F[k]=typeof DEF[k]==='number'?(+h.get(k)||0):h.get(k)}
+  try{if(!h.has('view')){const v=localStorage.getItem('rs_view');if(v)F.view=v}}catch(e){}}
+function writeHash(){const h=new URLSearchParams();for(const k in DEF)if(F[k]!==DEF[k])h.set(k,F[k]);
+  history.replaceState(null,'','#'+h.toString())}
+
+const TABS=[['all','Все шопсы'],['hot','Взлетают сейчас'],['viral','Вирусные'],['chart','Шопс Чарт'],['young','Молодые группы'],['fresh','Свежие']];
+const TABSET={all:{},hot:{hot:1,sort:'s'},viral:{viral:1,sort:'x'},chart:{chart:1,sort:'p'},young:{mem:1000,sort:'p'},fresh:{sort:'a',age:1}};
+const SORTS=[['p','По потенциалу'],['s','По скорости сейчас'],['v','По просмотрам'],['x','По вирусности'],['d','По средней скорости'],['l','По лайкам'],['a','Сначала новые']];
+const MEMS=[[0,'Любые'],[1000,'до 1 000'],[5000,'до 5 000'],[10000,'до 10 000'],[-100000,'от 100 000']];
+
+function renderShell(){
+  $('root').innerHTML=`
+  <div class="wrap">
+    <aside class="panel side" id="side">
+      <h3>Возраст шопса</h3>
+      <div class="grp"><select id="f-age">${[0,1,2,3,4,5,6,7,8,9,10,12,14,21,30].map(d=>`<option value="${d}">${d?'не старше '+d+' '+plural(d,'дня','дней','дней'):'любой (до 30 дней)'}</option>`).join('')}</select></div>
+      <h3>Подписчиков у группы</h3>
+      <div class="grp"><div class="seg" id="f-mem">${MEMS.map(([v,t])=>`<button data-v="${v}">${t}</button>`).join('')}</div></div>
+      <div class="sep"></div>
+      <label class="chk"><input type="checkbox" id="f-hot"><span>Взлетает сейчас<small>скорость ≥ 300/ч и в 2 раза выше обычной</small></span></label>
+      <label class="chk"><input type="checkbox" id="f-viral"><span>Вирусные<small>просмотров в 10+ раз больше, чем подписчиков</small></span></label>
+      <label class="chk"><input type="checkbox" id="f-chart"><span>Группы из Шопс Чарта<small>топ-1500 VK AdBlogger по выручке</small></span></label>
+      <div class="sep"></div>
+      <button class="btn sec sm reset" id="f-reset">Сбросить фильтры</button>
+    </aside>
+    <main>
+      <section class="panel">
+        <div class="kpis" id="kpis"></div>
+      </section>
+      <section class="panel" style="margin-top:12px">
+        <div class="tabs" id="tabs">${TABS.map(([k,t])=>`<button data-t="${k}">${t}</button>`).join('')}</div>
+        <div class="tool">
+          <button class="btn sec filters-btn" id="fbtn">Фильтры</button>
+          <div class="search">${I.search}<input id="q" type="search" placeholder="Товар, текст поста, группа или артикул"></div>
+          <select id="sort">${SORTS.map(([k,t])=>`<option value="${k}">${t}</option>`).join('')}</select>
+          <div class="view"><button data-v="cards" title="Карточки">${I.grid}</button><button data-v="table" title="Таблица">${I.table}</button></div>
+          <a class="btn ghost sm" href="/auth/api/csv" title="Все шопсы за последние 24 часа">CSV за сутки</a>
+        </div>
+        <div class="count" id="count"></div>
+      </section>
+      <div id="list"></div>
+      <div class="more" id="more"></div>
+    </main>
+  </div>`;
+  $('f-age').onchange=e=>{F.age=+e.target.value;F.tab='all';load()};
+  $('f-mem').onclick=e=>{const b=e.target.closest('button');if(!b)return;F.mem=+b.dataset.v;F.tab='all';load()};
+  ['hot','viral','chart'].forEach(k=>$('f-'+k).onchange=e=>{F[k]=e.target.checked?1:0;F.tab='all';load()});
+  $('f-reset').onclick=()=>{F=Object.assign({},DEF,{view:F.view});load()};
+  $('tabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;F=Object.assign({},DEF,{view:F.view,q:F.q},TABSET[b.dataset.t],{tab:b.dataset.t});load()};
+  $('sort').onchange=e=>{F.sort=e.target.value;load()};
+  let qt;$('q').oninput=e=>{clearTimeout(qt);qt=setTimeout(()=>{F.q=e.target.value.trim();load()},350)};
+  document.querySelector('.view').onclick=e=>{const b=e.target.closest('button');if(!b)return;F.view=b.dataset.v;try{localStorage.setItem('rs_view',F.view)}catch(_){}syncUI();draw()};
+  $('fbtn').onclick=()=>$('side').classList.toggle('open');
+  $('list').addEventListener('click',e=>{const th=e.target.closest('th[data-s]');if(th){F.sort=th.dataset.s;load()}});
+}
+
+function syncUI(){
+  $('f-age').value=F.age;
+  document.querySelectorAll('#f-mem button').forEach(b=>b.classList.toggle('on',+b.dataset.v===F.mem));
+  ['hot','viral','chart'].forEach(k=>$('f-'+k).checked=!!F[k]);
+  document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===F.tab));
+  $('sort').value=F.sort;
+  if(document.activeElement!==$('q'))$('q').value=F.q;
+  document.querySelectorAll('.view button').forEach(b=>b.classList.toggle('on',b.dataset.v===F.view));
+}
+
+function renderKpis(){
+  const s=(STATS&&STATS.stats)||{};
+  const k=[[s.shops_24h,'новых шопсов за 24 ч'],[s.authors_24h,'авторов за 24 ч'],[s.tracked,'шопсов в замерах (до 20 дней)'],[s.groups,'групп в базе'],[s.chart_groups,'групп из Шопс Чарта']];
+  $('kpis').innerHTML=k.map(([v,t])=>`<div class="kpi"><b class="num">${v!=null?sp(v):'—'}</b><span>${t}</span></div>`).join('');
+  if(STATS&&STATS.updated)$('upd').textContent='Данные обновлены '+new Date(STATS.updated*1000).toLocaleString('ru-RU',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'});
+}
+
+function tags(x){
+  const t=[];
+  if(x.hot)t.push('<span class="tag hot" title="скорость сейчас ≥ 300/ч и в 2+ раза выше средней">Взлетает</span>');
+  if(x.chart)t.push(`<span class="tag chart" title="Место группы в Шопс Чарте VK AdBlogger (этап ${esc(x.chart_stage)})">Шопс Чарт #${x.chart}</span>`);
+  if(x.viral>=10)t.push(`<span class="tag vir" title="просмотров в ${fmt(x.viral)} раз больше, чем подписчиков у группы">Вирусный ×${fmt(x.viral)}</span>`);
+  if(x.members>0&&x.members<=1000)t.push('<span class="tag young" title="у группы до 1 000 подписчиков">Молодая группа</span>');
+  if(x.age_h>480)t.push('<span class="tag old" title="старше 20 дней: статистику больше не обновляем, показан последний замер">архив</span>');
+  return t.join('');
+}
+function speedCell(x){
+  if(x.measures>=2&&x.age_h<=480)return `<div class="st up"><b class="num">+${fmt(x.sn)}</b><span>в час</span></div>`;
+  return `<div class="st"><b class="num">${fmt(x.sd)}</b><span>в час, ср.</span></div>`;
+}
+const owner=u=>{const m=u.match(/(?:wall|clip)(-?)(\d+)_/);return m?(m[1]?'club':'id')+m[2]:''};
+/* разгон: ×N к обычному активному шопсу; от 10 — целым числом */
+const bst=b=>b?'×'+(b>=10?fmt(Math.round(b)):String(b).replace('.',',')):'—';
+function card(x){
+  const title=x.title||x.head||'Шопс';
+  const au=authors[x.akey]||[];
+  const er=x.views?((x.likes+x.comments+x.reposts)/x.views*100):0;
+  return `<article class="shop">
+  <a class="th" href="${esc(VK+x.url)}" target="_blank" rel="noopener">${x.img?`<img loading="lazy" src="${esc(x.img)}" alt="">`:''}</a>
+  <div class="hd">
+    <a class="ttl" href="${esc(VK+x.url)}" target="_blank" rel="noopener">${esc(title)}</a>
+    <div class="by"><a href="${esc(VK+owner(x.url))}" target="_blank" rel="noopener" title="${esc(x.grp)}">${esc(x.grp)}</a><span class="num">· ${fmt(x.members)} подп.</span></div>
+    <div class="tags">${tags(x)}</div>
+  </div>
+  <div class="stats">
+    <div class="st"><b class="num">${fmt(x.views)}</b><span>просмотров</span></div>
+    ${speedCell(x)}
+    <div class="st" title="Разгон: во сколько раз пост сейчас набирает просмотры быстрее обычного активного шопса"><b class="num">${bst(x.boost)}</b><span>разгон</span></div>
+    <div class="st"><b class="num">${x.viral?'×'+fmt(x.viral):'—'}</b><span>к подписч.</span></div>
+    <div class="st pot" title="Потенциал 0–100: просмотры в час (до 35), разгон к рынку (20), вирусность (15), свежесть, число авторов, рейтинг товара (по 10)"><b class="num">${x.pot}</b><span>потенциал</span><div class="bar"><i style="width:${Math.min(100,x.pot)}%"></i></div></div>
+  </div>
+  <div class="meta">
+    <span class="ic" title="лайки">${I.like}${fmt(x.likes)}</span>
+    <span class="ic" title="комментарии">${I.com}${fmt(x.comments)}</span>
+    <span class="ic" title="репосты">${I.rep}${fmt(x.reposts)}</span>
+    <span class="ic" title="вовлечённость: (лайки + комментарии + репосты) / просмотры">ER ${er.toFixed(1).replace('.',',')}%</span>
+    <span class="ic" title="опубликован ${esc(new Date(x.date*1000).toLocaleString('ru-RU'))}">${I.clock}${ages(x.age_h)}</span>
+    ${x.price?`<span>${sp(x.price)} ₽${x.rating?' · ★ '+String(x.rating).replace('.',','):''}</span>`:''}
+    <span class="sp"></span>
+    ${/^\d+$/.test(x.sku)?`<a href="https://ozon.ru/product/${x.sku}" target="_blank" rel="noopener">Ozon</a>`:''}
+    <a href="${esc(VK+x.url)}" target="_blank" rel="noopener">Пост</a>
+  </div>
+  ${x.n_auth>1?`<details class="auth"><summary>${I.users.replace('<svg','<svg width="13" height="13" style="vertical-align:-2px"')} Этот товар у ${x.n_auth} ${plural(x.n_auth,'автора','авторов','авторов')}</summary><div class="al">${au.map(a=>`<a href="${esc(VK+a[1])}" target="_blank" rel="noopener">${esc(a[0])}</a>`).join('')}</div></details>`:''}
+</article>`}
+
+function table(rows){
+  const H=[['','',''],['Публикация','',''],['Группа','',''],['Возраст','a',''],['Просмотры','v',''],['В час','s',''],['Разгон','',''],['К подп.','x',''],['Лайки','l',''],['Комм.','',''],['Репосты','',''],['Потенц.','p','']];
+  return `<div class="panel tbl"><table><thead><tr>${H.map(([t,s])=>`<th${s?` data-s="${s}"`:''} class="${F.sort===s?'on':''}">${t}</th>`).join('')}</tr></thead><tbody>${rows.map(x=>{
+    const fresh=x.measures>=2&&x.age_h<=480;
+    return `<tr><td><a href="${esc(VK+x.url)}" target="_blank" rel="noopener">${x.img?`<img class="mini" loading="lazy" src="${esc(x.img)}" alt="">`:'<span class="mini"></span>'}</a></td>
+    <td><a class="t2" href="${esc(VK+x.url)}" target="_blank" rel="noopener">${esc(x.title||x.head||'Шопс')}</a><div class="tags">${tags(x)}</div></td>
+    <td><span class="g2" title="${esc(x.grp)}">${esc(x.grp)}</span><small class="num">${fmt(x.members)} подп.</small></td>
+    <td class="num">${ages(x.age_h)}</td><td class="num">${fmt(x.views)}</td>
+    <td class="num ${fresh?'up':''}">${fresh?'+'+fmt(x.sn):'~'+fmt(x.sd)}</td>
+    <td class="num">${bst(x.boost)}</td><td class="num">${x.viral?'×'+fmt(x.viral):'—'}</td>
+    <td class="num">${fmt(x.likes)}</td><td class="num">${fmt(x.comments)}</td><td class="num">${fmt(x.reposts)}</td><td class="num pot">${x.pot}</td></tr>`}).join('')}</tbody></table></div>`}
+
+function draw(){
+  if(!rows.length&&!rest.length){$('list').innerHTML=loading?'':'<div class="panel empty" style="margin-top:10px">Под эти фильтры шопсов нет. Попробуйте расширить возраст или убрать часть галочек.</div>';$('more').innerHTML='';return}
+  const block=rs=>!rs.length?'':F.view==='table'?table(rs):`<div class="list">${rs.map(card).join('')}</div>`;
+  const sortName=(SORTS.find(x=>x[0]===F.sort)||SORTS[0])[1].toLowerCase();
+  const sep=rest.length?`<div class="rest-h"><b>Остальные шопсы</b><span>${rows.length?'не подходят под галочки':'под галочки шопсов нет'} · ${esc(sortName)} · ${sp(restTotal)}</span></div>`:'';
+  $('list').innerHTML=block(rows)+sep+block(rest);
+  const left=rows.length<total?total-rows.length:hasFlags()?restTotal-rest.length:0;
+  $('more').innerHTML=left>0?`<button class="btn sec lg" id="moreBtn">Показать ещё · ${sp(left)}</button>`:'';
+  if($('moreBtn'))$('moreBtn').onclick=()=>load(true);
+}
+
+async function load(append){
+  if(loading)return;
+  if(append&&rows.length>=total&&hasFlags())return loadRest();
+  loading=true;
+  if(!append){page=1;rest=[];restPage=0;restTotal=0;writeHash();syncUI();$('count').textContent='Загрузка…'}else page++;
+  const p=new URLSearchParams({sort:F.sort,age:F.age,mem:F.mem,page});
+  ['hot','viral','chart'].forEach(k=>F[k]&&p.set(k,1));if(F.q)p.set('q',F.q);
+  const r=await api('/auth/api/shops?'+p);
+  loading=false;
+  if(r.status===401){ME=null;return route()}
+  if(r.status===402){ME.plan='expired';return route()}
+  if(r.status!==200){$('count').textContent='Данные сейчас обновляются, попробуйте через минуту.';return}
+  const d=r.data;total=d.total;
+  rows=append?rows.concat(d.items):d.items;
+  authors=Object.assign(append?authors:{},d.authors);
+  $('count').textContent=`Найдено ${sp(total)} ${plural(total,'шопс','шопса','шопсов')}`;
+  draw();
+  if(hasFlags()&&rows.length>=total&&!rest.length&&rows.length<40)loadRest();
+}
+
+async function loadRest(){
+  if(loading)return;loading=true;
+  const p=new URLSearchParams({sort:F.sort,age:F.age,mem:F.mem,page:++restPage,rest:1});
+  ['hot','viral','chart'].forEach(k=>F[k]&&p.set(k,1));if(F.q)p.set('q',F.q);
+  const r=await api('/auth/api/shops?'+p);
+  loading=false;
+  if(r.status!==200){restPage--;return}
+  restTotal=r.data.total;rest=rest.concat(r.data.items);
+  authors=Object.assign(authors,r.data.authors);
+  draw();
+}
+
+/* ---------- аккаунт ---------- */
+function planText(){
+  if(!ME||!ME.auth)return '';
+  const d=ME.until?Math.max(0,Math.ceil((ME.until*1000-Date.now())/864e5)):0;
+  if(ME.plan==='admin')return '<b>Администратор</b>';
+  if(ME.plan==='trial')return `Пробный период: <b>${d} ${plural(d,'день','дня','дней')}</b>`;
+  if(ME.plan==='paid')return `Подписка до <b>${dateStr(ME.until)}</b>`;
+  return 'Доступ закончился';
+}
+function renderTop(){
+  $('plan').innerHTML=planText();
+  $('mycab').hidden=!(ME&&ME.auth);$('admcab').hidden=!(ME&&ME.plan==='admin');
+  if(!ME||!ME.auth){$('who').innerHTML='<a class="btn sm" href="/auth/login?next=/app/" target="_self">Войти</a>';return}
+  const av=`<i class="ava">${esc((ME.name||'?').trim()[0]||'?')}</i>`; /* без фото, только первая буква имени */
+  $('who').innerHTML=`<button class="me" id="meBtn">${av}<span>${esc((ME.name||'').trim().split(/\s+/)[0])}</span></button>`;
+  $('meBtn').onclick=openAccount;
+  const tb=$('trialbar');
+  if(ME.plan==='trial'){const d=Math.max(0,Math.ceil((ME.until*1000-Date.now())/864e5));
+    tb.innerHTML=`Пробный доступ: осталось ${d} ${plural(d,'день','дня','дней')}. <a href="#" id="tbPay">Оформить подписку за ${sp(ME.price)} ₽/мес</a>`;tb.hidden=false;
+    $('tbPay').onclick=e=>{e.preventDefault();openAccount()}}
+  else tb.hidden=true;
+}
+function payForm(id){
+  return `<div class="form" id="${id}">
+    <input type="email" id="${id}-email" placeholder="Почта для чека" value="${esc(ME.email||'')}" autocomplete="email">
+    <label><input type="checkbox" id="${id}-agree"><span>Принимаю <a href="/oferta.html" target="_blank">оферту</a> и согласен на автопродление: ${sp(ME.price)} ₽ раз в 30 дней с сохранённой карты. Отключить можно в любой момент в аккаунте.</span></label>
+    <div class="err" id="${id}-err"></div>
+    <button class="btn lg" id="${id}-go">Оплатить ${sp(ME.price)} ₽</button>
+  </div>`}
+function bindPay(id){
+  $(id+'-go').onclick=async()=>{
+    const b=$(id+'-go');b.disabled=true;$(id+'-err').textContent='';
+    const r=await api('/auth/pay',{email:$(id+'-email').value,agree:$(id+'-agree').checked});
+    if(r.data.url){location.href=r.data.url;return}
+    $(id+'-err').textContent=r.data.error||'Не получилось, попробуйте ещё раз';b.disabled=false}}
+function openAccount(){
+  const s=$('sheet'),b=$('sheetBody');
+  const canPay=ME.plan!=='admin'&&!ME.autopay;
+  b.innerHTML=`<button class="x" id="sx" aria-label="Закрыть">×</button><h2>${esc((ME.name||'').trim().split(/\s+/)[0])}</h2><div class="note" style="margin:0 0 8px">VK ID: ${ME.uid}</div>
+   <div class="row"><span>Доступ</span><b>${planText()}</b></div>
+   ${ME.plan!=='admin'?`<div class="row"><span>Автопродление</span><b>${ME.autopay?'включено'+(ME.card?' · '+esc(ME.card):''):'выключено'}</b></div>`:''}
+   ${ME.autopay?`<p class="note">Следующее списание ${sp(ME.price)} ₽ — ${dateStr(ME.until)}. Если выключить, доступ сохранится до этой даты, карта будет удалена.</p><button class="btn sec" id="cancelAp">Выключить автопродление</button>`:''}
+   ${canPay?`<p class="note">Подписка — ${sp(ME.price)} ₽ за 30 дней${ME.plan==='trial'?', начнётся после пробного периода':ME.plan==='paid'?', продлит текущую':''}.</p>${ME.pay_ready?payForm('pf2'):'<p class="note">Оплата картой подключается. Напишите нам в сообщения сообщества — откроем доступ вручную.</p>'}`:''}
+   <div style="margin-top:18px"><button class="btn ghost" id="logout">Выйти</button></div>`;
+  s.classList.add('on');
+  $('sx').onclick=()=>s.classList.remove('on');
+  s.onclick=e=>{if(e.target===s)s.classList.remove('on')};
+  if(canPay&&ME.pay_ready)bindPay('pf2');
+  if($('cancelAp'))$('cancelAp').onclick=async()=>{if(!confirm('Выключить автопродление и удалить карту?'))return;
+    await api('/auth/cancel',{});await refreshMe();openAccount();toast('Автопродление выключено')};
+  $('logout').onclick=async()=>{await api('/auth/logout',{});location.href='/app/'};
+}
+async function refreshMe(){const r=await api('/auth/me');ME=r.data;renderTop()}
+
+/* ---------- экраны ---------- */
+function landing(){
+  const s=(STATS&&STATS.stats)||{};
+  $('root').innerHTML=`<div class="hero"><div class="panel">
+    <h1>Какие шопсы ВКонтакте взлетают прямо сейчас</h1>
+    <p class="lead">Радар каждый час собирает шопсы из ${s.groups?sp(s.groups):'10 000+'} групп, замеряет просмотры и показывает, что разгоняется: товар, автор, скорость, вирусность.</p>
+    <a class="btn lg" href="/auth/login?next=/app/" target="_self">Войти через VK ID</a>
+    <p class="note">${ME.trial_days} ${plural(ME.trial_days,'день','дня','дней')} бесплатно, без карты. Дальше — ${sp(ME.price)} ₽ в месяц.</p>
+    <div class="feat">
+      <div><b>Взлетает сейчас</b><span>Шопсы, у которых скорость просмотров за последний час в 2+ раза выше обычной.</span></div>
+      <div><b>Вирусные и молодые</b><span>Посты, набравшие в 10+ раз больше подписчиков группы, и группы до 1 000 подписчиков.</span></div>
+      <div><b>Шопс Чарт</b><span>Отметка у групп из топ-1500 VK AdBlogger по выручке — видно, кто реально продаёт.</span></div>
+    </div>
+    <p class="note">Есть бесплатное <a href="${"https://chromewebstore.google.com/detail/ekdknofpclepbeiemdiolgiifclhenjo"}" target="_blank" rel="noopener">расширение «Шопс Радар» для кабинета AdBlogger</a>: доход по каждому шопсу и личный кабинет со всей статистикой.</p>
+    <p class="note">Вход нужен только чтобы узнать вас: сервис получает имя и аватар, ничего не публикует и не видит сообщений.</p>
+  </div></div>`;
+}
+function paywall(){
+  $('root').innerHTML=`<div class="hero"><div class="panel">
+    <h1>Пробный период закончился</h1>
+    <p class="lead">Чтобы и дальше видеть, какие шопсы разгоняются, оформите подписку.</p>
+    <div class="price">${sp(ME.price)} ₽ <small>/ 30 дней</small></div>
+    ${ME.pay_ready?payForm('pf1'):'<p class="note">Оплата картой подключается. Напишите нам в сообщения сообщества — откроем доступ вручную.</p>'}
+    <p class="note">Все фильтры, Шопс Чарт, таблица и выгрузка CSV. Отменить автопродление можно в один клик в аккаунте.</p>
+  </div></div>`;
+  if(ME.pay_ready)bindPay('pf1');
+}
+function route(){
+  renderTop();
+  if(!ME||!ME.auth)return landing();
+  if(ME.plan==='expired')return paywall();
+  renderShell();renderKpis();readHash();load();
+  window.onhashchange=()=>{F=Object.assign({},DEF);readHash();load()};
+}
+
+try{if(localStorage.getItem('rs_extbar')==='0')$('extbar').hidden=true}catch(e){}
+$('extx').onclick=()=>{$('extbar').hidden=true;try{localStorage.setItem('rs_extbar','0')}catch(e){}};
+(async function(){
+  const [m,s]=await Promise.all([api('/auth/me'),api('/auth/api/stats')]);
+  ME=m.data;STATS=s.data;
+  const u=new URL(location.href);
+  if(u.searchParams.get('paid')){history.replaceState(null,'','/app/'+location.hash);
+    toast(ME.plan==='paid'?'Оплата прошла, подписка активна':'Оплата обрабатывается, обновим статус через минуту',5000);
+    if(ME.plan!=='paid')setTimeout(async()=>{await refreshMe();if(ME.plan==='paid'){toast('Оплата прошла, подписка активна');route()}},20000)}
+  route();
+})();
+</script>
+</body>
+</html>

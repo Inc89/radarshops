@@ -2,10 +2,10 @@
   "version": 2,
   "functions": {
     "api/index.js": {
-      "includeFiles": "{radarshops_landing.html,radarshops_app.html,data/**}"
+      "includeFiles": "data/**"
     }
   },
   "rewrites": [
-    { "source": "/(.*)", "destination": "/api/index.js" }
+    { "source": "/auth/(.*)", "destination": "/api/index.js" }
   ]
 }
