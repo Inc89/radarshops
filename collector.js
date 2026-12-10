@@ -67,15 +67,39 @@ function calcPot({ sn, boost, viral, age_h, n_auth = 1, rating = 0 }) {
   return Math.round(sScore + bScore + vScore + fScore + aScore + rScore);
 }
 
+async function discoverGroups(groupsSet) {
+  const queries = ['ozon.ru/t/', 'ozon.ru/product'];
+  for (const q of queries) {
+    try {
+      const res = await vk('newsfeed.search', { q, count: 50 });
+      for (const item of res.items || []) {
+        if (item.owner_id && item.owner_id < 0) {
+          groupsSet.add(String(Math.abs(item.owner_id)));
+        }
+      }
+      await new Promise((r) => setTimeout(r, 350));
+    } catch (e) {
+      console.error(`Поиск ${q}:`, e.message);
+    }
+  }
+}
+
 async function run() {
-  const groups = JSON.parse(fs.readFileSync(GROUPS_PATH, 'utf8'));
+  const groupsArr = JSON.parse(fs.readFileSync(GROUPS_PATH, 'utf8'));
+  const groupsSet = new Set(groupsArr.map(String));
+  await discoverGroups(groupsSet);
+  const allGroups = [...groupsSet];
+  fs.writeFileSync(GROUPS_PATH, JSON.stringify(allGroups, null, 2), 'utf8');
+
   const existing = fs.existsSync(SHOPS_PATH) ? JSON.parse(fs.readFileSync(SHOPS_PATH, 'utf8')) : [];
-  const byUrl = new Map(existing.map((item) => [item.url, item]));
+  // Убираем тестовые заглушки (у них нет _last_ts)
+  const realExisting = existing.filter((x) => x._last_ts);
+  const byUrl = new Map(realExisting.map((item) => [item.url, item]));
   const now = Math.floor(Date.now() / 1000);
 
-  console.log(`Загружено групп: ${groups.length}`);
+  console.log(`Групп для обхода: ${allGroups.length}`);
 
-  for (const groupId of groups) {
+  for (const groupId of allGroups) {
     try {
       const gInfoRes = await vk('groups.getById', {
         group_id: groupId,
@@ -91,7 +115,7 @@ async function run() {
 
       for (const post of wall.items || []) {
         const age_h = Math.max(0.1, (now - post.date) / 3600);
-        if (age_h > 480) continue; // старше 20 дней не отслеживаем
+        if (age_h > 480) continue;
 
         const ozon = extractOzonSku(post.text, post.attachments);
         if (!ozon) continue;
@@ -153,7 +177,6 @@ async function run() {
         });
       }
 
-      // Пауза для соблюдения лимитов VK API (3 запроса/сек)
       await new Promise((r) => setTimeout(r, 350));
     } catch (err) {
       console.error(`Ошибка по группе ${groupId}:`, err.message);
@@ -162,7 +185,7 @@ async function run() {
 
   const result = [...byUrl.values()].sort((a, b) => b.pot - a.pot);
   fs.writeFileSync(SHOPS_PATH, JSON.stringify(result, null, 2), 'utf8');
-  console.log(`Готово! Сохранено шопсов: ${result.length}`);
+  console.log(`Готово! Сохранено реальных шопсов: ${result.length}`);
 }
 
 run();

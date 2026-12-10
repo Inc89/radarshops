@@ -115,6 +115,21 @@ module.exports = (req, res) => {
     return res.end(JSON.stringify({ items: paged, total, authors: {} }));
   }
 
+  if (pathname === '/auth/api/admin/info') {
+    const groupsPath = path.join(process.cwd(), 'data', 'groups.json');
+    const groups = fs.existsSync(groupsPath) ? JSON.parse(fs.readFileSync(groupsPath, 'utf8')) : [];
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    return res.end(JSON.stringify({ groups }));
+  }
+
+  if (pathname === '/auth/api/admin/groups') {
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    return res.end(JSON.stringify({
+      ok: false,
+      message: 'На Vercel файловая система только для чтения. Обновите data/groups.json в GitHub-репозитории.',
+    }));
+  }
+
   if (pathname === '/auth/api/csv') {
     const shops = loadShops().filter((s) => s.age_h <= 24);
     const header = 'id,url,title,group,members,views,speed_now,boost,viral,pot,price,rating\n';

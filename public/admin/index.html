@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Админка — Радар шопсов</title>
+<style>
+  :root{--bg:#0a0a0a;--card:#19191a;--card2:#232324;--ink:#e1e3e6;--muted:#818c99;--line:#363738;--acc:#3f8ae0;--pos:#4bb34b;--neg:#e64646}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Roboto",sans-serif}
+  .top{background:var(--card);border-bottom:1px solid var(--line);padding:0 20px;height:52px;display:flex;align-items:center;justify-content:space-between}
+  .top b{font-size:16px}
+  .top a{color:var(--acc);text-decoration:none;font-weight:500}
+  .wrap{max-width:960px;margin:20px auto;padding:0 16px;display:grid;gap:16px}
+  .card{background:var(--card);border-radius:12px;padding:20px;border:1px solid var(--line)}
+  h2{margin:0 0 12px;font-size:18px}
+  .kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+  .kpi{background:var(--card2);padding:14px;border-radius:10px}
+  .kpi b{display:block;font-size:22px}
+  .kpi span{color:var(--muted);font-size:12px}
+  .row{display:flex;gap:10px;margin-bottom:12px}
+  input{flex:1;height:38px;border-radius:8px;border:1px solid var(--line);background:var(--card2);color:var(--ink);padding:0 12px;outline:0}
+  input:focus{border-color:var(--acc)}
+  .btn{height:38px;padding:0 16px;border-radius:8px;border:0;background:var(--acc);color:#fff;font-weight:500;cursor:pointer}
+  .btn:hover{opacity:.9}
+  .btn.pos{background:var(--pos)}
+  .btn.neg{background:var(--neg);height:28px;padding:0 10px;font-size:12px}
+  .list{display:grid;gap:8px;max-height:360px;overflow-y:auto}
+  .item{display:flex;align-items:center;justify-content:space-between;background:var(--card2);padding:8px 12px;border-radius:8px}
+  .msg{margin-top:10px;font-size:13px;color:var(--muted)}
+</style>
+</head>
+<body>
+<header class="top">
+  <b>Админка — Радар шопсов</b>
+  <div style="display:flex;gap:16px">
+    <a href="/app/">Открыть дашборд</a>
+    <a href="https://github.com/Inc89/radarshops/actions" target="_blank">GitHub Actions (Парсер)</a>
+  </div>
+</header>
+<div class="wrap">
+  <section class="card">
+    <h2>Состояние базы</h2>
+    <div class="kpis">
+      <div class="kpi"><b id="k-shops">—</b><span>Шопсов в базе</span></div>
+      <div class="kpi"><b id="k-groups">—</b><span>Отслеживаемых групп</span></div>
+      <div class="kpi"><b id="k-upd">—</b><span>Последнее обновление</span></div>
+    </div>
+    <div style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap">
+      <button class="btn pos" onclick="runCollect()">Запустить парсинг (локально)</button>
+      <a class="btn" style="display:inline-flex;align-items:center;text-decoration:none" href="/auth/api/csv">Скачать CSV</a>
+    </div>
+    <div class="msg" id="status-msg"></div>
+  </section>
+
+  <section class="card">
+    <h2>Отслеживаемые сообщества VK (data/groups.json)</h2>
+    <div class="row">
+      <input id="new-group" placeholder="ID группы или короткое имя (например: 224510981 или ozon)">
+      <button class="btn" onclick="addGroup()">Добавить</button>
+    </div>
+    <div class="list" id="groups-list">Загрузка...</div>
+  </section>
+</div>
+<script>
+async function load() {
+  const [st, sh, info] = await Promise.all([
+    fetch('/auth/api/stats').then(r=>r.json()),
+    fetch('/auth/api/shops?page=1').then(r=>r.json()),
+    fetch('/auth/api/admin/info').then(r=>r.json()).catch(()=>({groups:[]}))
+  ]);
+  document.getElementById('k-shops').textContent = sh.total ?? 0;
+  document.getElementById('k-groups').textContent = (info.groups||[]).length;
+  document.getElementById('k-upd').textContent = st.updated ? new Date(st.updated*1000).toLocaleString('ru-RU') : '—';
+  renderGroups(info.groups || []);
+}
+function renderGroups(groups) {
+  const el = document.getElementById('groups-list');
+  if (!groups.length) { el.innerHTML = '<div style="color:var(--muted)">Список пуст</div>'; return; }
+  el.innerHTML = groups.map(g => `
+    <div class="item">
+      <span>vk.com/${g.match(/^\d+$/) ? 'club'+g : g}</span>
+      <button class="btn neg" onclick="removeGroup('${g}')">Удалить</button>
+    </div>
+  `).join('');
+}
+async function addGroup() {
+  const v = document.getElementById('new-group').value.trim();
+  if (!v) return;
+  const r = await fetch('/auth/api/admin/groups', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({action:'add', group:v}) }).then(x=>x.json());
+  document.getElementById('status-msg').textContent = r.message || 'Готово';
+  document.getElementById('new-group').value = '';
+  load();
+}
+async function removeGroup(g) {
+  const r = await fetch('/auth/api/admin/groups', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({action:'remove', group:g}) }).then(x=>x.json());
+  document.getElementById('status-msg').textContent = r.message || 'Готово';
+  load();
+}
+async function runCollect() {
+  document.getElementById('status-msg').textContent = 'Запуск парсера...';
+  const r = await fetch('/auth/api/admin/collect', { method:'POST' }).then(x=>x.json()).catch(()=>({message:'На Vercel парсер запускается через GitHub Actions'}));
+  document.getElementById('status-msg').textContent = r.message || 'Готово';
+  load();
+}
+load();
+</script>
+</body>
+</html>
