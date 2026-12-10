@@ -1,10 +1,11 @@
 const fs = require('fs');
 const path = require('path');
 const url = require('url');
+const sb = require('../../lib/supabase');
 
 const DATA_PATH = path.join(process.cwd(), 'data', 'shops.json');
 
-function loadShops() {
+function loadLocalShops() {
   const raw = JSON.parse(fs.readFileSync(DATA_PATH, 'utf8'));
   const now = Math.floor(Date.now() / 1000);
   return raw.map((s) => ({
@@ -13,20 +14,10 @@ function loadShops() {
   }));
 }
 
-module.exports = (req, res) => {
+module.exports = async (req, res) => {
   const parsed = url.parse(req.url, true);
   const q = parsed.query;
   const pathname = q.__path ? String(q.__path) : parsed.pathname;
-
-  if (pathname === '/' || pathname === '/index.html') {
-    res.setHeader('Content-Type', 'text/html; charset=utf-8');
-    return res.end(fs.readFileSync(path.join(process.cwd(), 'radarshops_landing.html'), 'utf8'));
-  }
-
-  if (pathname === '/app' || pathname === '/app/' || pathname === '/app/index.html') {
-    res.setHeader('Content-Type', 'text/html; charset=utf-8');
-    return res.end(fs.readFileSync(path.join(process.cwd(), 'radarshops_app.html'), 'utf8'));
-  }
 
   if (pathname === '/auth/login') {
     res.writeHead(302, { Location: '/app/' });
@@ -52,8 +43,37 @@ module.exports = (req, res) => {
   }
 
   if (pathname === '/auth/api/stats') {
-    const shops = loadShops();
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    if (sb.isConfigured()) {
+      try {
+        const [shopsAll, groupsAll] = await Promise.all([
+          sb.sbFetch('shops?select=age_h,grp,chart,last_ts&limit=100000'),
+          sb.sbFetch('groups?select=id,chart&limit=100000'),
+        ]);
+        const shops24 = shopsAll.filter((s) => s.age_h <= 24);
+        const lastTs = shopsAll.reduce((m, s) => Math.max(m, s.last_ts || 0), 0) || Math.floor(Date.now() / 1000);
+        return res.end(JSON.stringify({
+          updated: lastTs,
+          chart_stage: '01.11-31.12.26',
+          stats: {
+            shops_24h: shops24.length,
+            authors_24h: new Set(shops24.map((s) => s.grp)).size,
+            found_old_24h: 0,
+            tracked: shopsAll.filter((s) => s.age_h <= 480).length,
+            total: shopsAll.length,
+            site: shopsAll.length,
+            groups: groupsAll.length,
+            chart_groups: groupsAll.filter((g) => g.chart > 0).length,
+          },
+        }));
+      } catch (e) {
+        console.error('Supabase stats err:', e.message);
+      }
+    }
+
+    const shops = loadLocalShops();
+    const groupsPath = path.join(process.cwd(), 'data', 'groups.json');
+    const groups = fs.existsSync(groupsPath) ? JSON.parse(fs.readFileSync(groupsPath, 'utf8')) : [];
     return res.end(JSON.stringify({
       updated: Math.floor(Date.now() / 1000),
       chart_stage: '01.11-31.12.26',
@@ -64,14 +84,13 @@ module.exports = (req, res) => {
         tracked: shops.length,
         total: shops.length,
         site: shops.length,
-        groups: 24400,
-        chart_groups: 2476,
+        groups: groups.length,
+        chart_groups: new Set(shops.filter((s) => s.chart > 0).map((s) => s.grp)).size,
       },
     }));
   }
 
   if (pathname === '/auth/api/shops') {
-    let items = loadShops();
     const age = Number(q.age || 0);
     const mem = Number(q.mem || 0);
     const hot = Number(q.hot || 0);
@@ -81,6 +100,18 @@ module.exports = (req, res) => {
     const sort = String(q.sort || 'p');
     const page = Math.max(1, Number(q.page || 1));
     const perPage = 40;
+
+    let items = [];
+    if (sb.isConfigured()) {
+      try {
+        items = await sb.sbFetch('shops?select=*&limit=10000');
+      } catch (e) {
+        console.error('Supabase shops err:', e.message);
+        items = loadLocalShops();
+      }
+    } else {
+      items = loadLocalShops();
+    }
 
     if (age > 0) items = items.filter((x) => x.age_h <= age * 24);
     if (mem > 0) items = items.filter((x) => x.members > 0 && x.members <= mem);
@@ -116,9 +147,15 @@ module.exports = (req, res) => {
   }
 
   if (pathname === '/auth/api/admin/info') {
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    if (sb.isConfigured()) {
+      try {
+        const groups = await sb.sbFetch('groups?select=id&limit=1000');
+        return res.end(JSON.stringify({ groups: groups.map((g) => g.id) }));
+      } catch (e) {}
+    }
     const groupsPath = path.join(process.cwd(), 'data', 'groups.json');
     const groups = fs.existsSync(groupsPath) ? JSON.parse(fs.readFileSync(groupsPath, 'utf8')) : [];
-    res.setHeader('Content-Type', 'application/json; charset=utf-8');
     return res.end(JSON.stringify({ groups }));
   }
 
@@ -126,17 +163,16 @@ module.exports = (req, res) => {
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
     return res.end(JSON.stringify({
       ok: false,
-      message: 'На Vercel файловая система только для чтения. Обновите data/groups.json в GitHub-репозитории.',
+      message: 'Группы автоматически пополняются непрерывным парсером в Supabase.',
     }));
   }
 
   if (pathname === '/auth/api/csv') {
-    const shops = loadShops().filter((s) => s.age_h <= 24);
-    const header = 'id,url,title,group,members,views,speed_now,boost,viral,pot,price,rating\n';
+    let shops = sb.isConfigured() ? await sb.sbFetch('shops?age_h=lte.24&limit=5000') : loadLocalShops().filter((s) => s.age_h <= 24);
+    const header = 'url,title,group,members,views,speed_now,boost,viral,pot,price,rating\n';
     const rows = shops
       .map((s) =>
         [
-          s.id,
           `https://vk.com/${s.url}`,
           `"${(s.title || '').replace(/"/g, '""')}"`,
           `"${(s.grp || '').replace(/"/g, '""')}"`,

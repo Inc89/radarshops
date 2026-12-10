@@ -1,16 +1,19 @@
 const fs = require('fs');
 const path = require('path');
+const sb = require('./lib/supabase');
 
 const VK_TOKEN = process.env.VK_TOKEN || '';
 const VK_API_V = '5.199';
 const GROUPS_PATH = path.join(__dirname, 'data', 'groups.json');
 const SHOPS_PATH = path.join(__dirname, 'data', 'shops.json');
+const IS_LOOP = process.argv.includes('--loop');
 
 if (!VK_TOKEN) {
   console.error('Ошибка: не задан VK_TOKEN.');
-  console.error('Запуск: set VK_TOKEN=ваш_токен && node collector.js');
   process.exit(1);
 }
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function vk(method, params = {}) {
   const url = new URL(`https://api.vk.com/method/${method}`);
@@ -46,12 +49,10 @@ function extractOzonSku(text = '', attachments = []) {
 function pickImage(attachments = []) {
   for (const att of attachments) {
     if (att.type === 'photo' && att.photo?.sizes?.length) {
-      const sorted = [...att.photo.sizes].sort((a, b) => b.width - a.width);
-      return sorted[0].url;
+      return [...att.photo.sizes].sort((a, b) => b.width - a.width)[0].url;
     }
     if (att.type === 'link' && att.link?.photo?.sizes?.length) {
-      const sorted = [...att.link.photo.sizes].sort((a, b) => b.width - a.width);
-      return sorted[0].url;
+      return [...att.link.photo.sizes].sort((a, b) => b.width - a.width)[0].url;
     }
   }
   return '';
@@ -68,36 +69,56 @@ function calcPot({ sn, boost, viral, age_h, n_auth = 1, rating = 0 }) {
 }
 
 async function discoverGroups(groupsSet) {
-  const queries = ['ozon.ru/t/', 'ozon.ru/product'];
+  const queries = ['ozon.ru/t/', 'ozon.ru/product', 'ozon.ru'];
   for (const q of queries) {
-    try {
-      const res = await vk('newsfeed.search', { q, count: 50 });
-      for (const item of res.items || []) {
-        if (item.owner_id && item.owner_id < 0) {
-          groupsSet.add(String(Math.abs(item.owner_id)));
+    let start_from = '';
+    for (let page = 0; page < 3; page++) {
+      try {
+        const params = { q, count: 100 };
+        if (start_from) params.start_from = start_from;
+        const res = await vk('newsfeed.search', params);
+        for (const item of res.items || []) {
+          if (item.owner_id && item.owner_id < 0) {
+            groupsSet.add(String(Math.abs(item.owner_id)));
+          }
         }
+        start_from = res.next_from || '';
+        await sleep(350);
+        if (!start_from) break;
+      } catch (e) {
+        console.error(`Поиск ${q}:`, e.message);
+        break;
       }
-      await new Promise((r) => setTimeout(r, 350));
-    } catch (e) {
-      console.error(`Поиск ${q}:`, e.message);
     }
   }
 }
 
-async function run() {
+async function runOnce() {
   const groupsArr = JSON.parse(fs.readFileSync(GROUPS_PATH, 'utf8'));
   const groupsSet = new Set(groupsArr.map(String));
+
+  if (sb.isConfigured()) {
+    const dbGroups = await sb.getGroups();
+    for (const g of dbGroups) groupsSet.add(String(g.id));
+  }
+
   await discoverGroups(groupsSet);
   const allGroups = [...groupsSet];
   fs.writeFileSync(GROUPS_PATH, JSON.stringify(allGroups, null, 2), 'utf8');
 
-  const existing = fs.existsSync(SHOPS_PATH) ? JSON.parse(fs.readFileSync(SHOPS_PATH, 'utf8')) : [];
-  // Убираем тестовые заглушки (у них нет _last_ts)
-  const realExisting = existing.filter((x) => x._last_ts);
-  const byUrl = new Map(realExisting.map((item) => [item.url, item]));
-  const now = Math.floor(Date.now() / 1000);
+  let byUrl = new Map();
+  if (sb.isConfigured()) {
+    byUrl = await sb.getShopsMap();
+  } else if (fs.existsSync(SHOPS_PATH)) {
+    const existing = JSON.parse(fs.readFileSync(SHOPS_PATH, 'utf8')).filter((x) => x._last_ts);
+    byUrl = new Map(existing.map((item) => [item.url, item]));
+  }
 
-  console.log(`Групп для обхода: ${allGroups.length}`);
+  const now = Math.floor(Date.now() / 1000);
+  console.log(`[${new Date().toLocaleTimeString('ru-RU')}] Групп для обхода: ${allGroups.length}`);
+
+  const updatedGroups = [];
+  const updatedShops = [];
 
   for (const groupId of allGroups) {
     try {
@@ -105,13 +126,22 @@ async function run() {
         group_id: groupId,
         fields: 'members_count',
       });
+      await sleep(350);
       const g = gInfoRes.groups ? gInfoRes.groups[0] : gInfoRes[0];
       if (!g) continue;
+
+      updatedGroups.push({
+        id: String(g.id),
+        name: g.name || '',
+        members: g.members_count || 0,
+        updated_at: now,
+      });
 
       const wall = await vk('wall.get', {
         owner_id: -g.id,
         count: 30,
       });
+      await sleep(350);
 
       for (const post of wall.items || []) {
         const age_h = Math.max(0.1, (now - post.date) / 3600);
@@ -130,8 +160,9 @@ async function run() {
 
         const sd = Math.round(views / age_h);
         let sn = sd;
-        if (prev && prev._last_ts && now > prev._last_ts) {
-          const dtH = Math.max(0.1, (now - prev._last_ts) / 3600);
+        const prevTs = prev?.last_ts || prev?._last_ts;
+        if (prev && prevTs && now > prevTs) {
+          const dtH = Math.max(0.1, (now - prevTs) / 3600);
           sn = Math.max(0, Math.round((views - (prev.views || 0)) / dtH));
         }
 
@@ -139,11 +170,9 @@ async function run() {
         const viral = Number((views / Math.max(1, members)).toFixed(1));
         const hot = sn >= 300 && sn >= sd * 2 ? 1 : 0;
         const pot = calcPot({ sn, boost, viral, age_h });
-
         const firstLine = (post.text || '').split('\n')[0].trim().slice(0, 120);
 
-        byUrl.set(postUrl, {
-          id: prev?.id || byUrl.size + 1,
+        const shopObj = {
           url: postUrl,
           img: pickImage(post.attachments) || prev?.img || '',
           pot,
@@ -173,19 +202,46 @@ async function run() {
           chart: prev?.chart || 0,
           chart_stage: prev?.chart_stage || '',
           measures: (prev?.measures || 0) + 1,
-          _last_ts: now,
-        });
+          last_ts: now,
+        };
+
+        byUrl.set(postUrl, shopObj);
+        updatedShops.push(shopObj);
       }
 
-      await new Promise((r) => setTimeout(r, 350));
+      if (sb.isConfigured() && updatedShops.length >= 50) {
+        await sb.upsertGroups(updatedGroups.splice(0));
+        await sb.upsertShops(updatedShops.splice(0));
+      }
     } catch (err) {
       console.error(`Ошибка по группе ${groupId}:`, err.message);
+      await sleep(500);
     }
   }
 
-  const result = [...byUrl.values()].sort((a, b) => b.pot - a.pot);
-  fs.writeFileSync(SHOPS_PATH, JSON.stringify(result, null, 2), 'utf8');
-  console.log(`Готово! Сохранено реальных шопсов: ${result.length}`);
+  if (sb.isConfigured()) {
+    await sb.upsertGroups(updatedGroups);
+    await sb.upsertShops(updatedShops);
+    console.log(`Готово! В Supabase сохранено/обновлено шопсов: ${byUrl.size}`);
+  } else {
+    const result = [...byUrl.values()].sort((a, b) => b.pot - a.pot);
+    fs.writeFileSync(SHOPS_PATH, JSON.stringify(result, null, 2), 'utf8');
+    console.log(`Готово! Сохранено шопсов в JSON: ${result.length}`);
+  }
 }
 
-run();
+async function main() {
+  do {
+    try {
+      await runOnce();
+    } catch (e) {
+      console.error('Ошибка цикла:', e.message);
+    }
+    if (IS_LOOP) {
+      console.log('Пауза 60 сек перед следующим циклом...');
+      await sleep(60000);
+    }
+  } while (IS_LOOP);
+}
+
+main();
