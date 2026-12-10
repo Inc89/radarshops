@@ -14,20 +14,20 @@ async function main() {
 
   for (let s = 0; s < stageCount; s++) {
     const stageBtn = page.locator('button', { hasText: /#\d+/ }).nth(s);
-    await stageBtn.click();
+    await stageBtn.evaluate((el) => el.click());
     await page.waitForTimeout(1000);
 
     for (const tabName of ['Сообщества', 'Профили']) {
       const tab = page.locator('button, [role="tab"]', { hasText: new RegExp(`^${tabName}$`) }).first();
       if (await tab.count()) {
-        await tab.click();
+        await tab.evaluate((el) => el.click());
         await page.waitForTimeout(800);
       }
 
       for (let i = 0; i < 100; i++) {
         const moreBtn = page.locator('button', { hasText: /^Показать ещё$/ }).first();
         if (!(await moreBtn.count()) || !(await moreBtn.isVisible())) break;
-        await moreBtn.click();
+        await moreBtn.evaluate((el) => el.click());
         await page.waitForTimeout(400);
       }
 
