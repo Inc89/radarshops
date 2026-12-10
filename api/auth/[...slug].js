@@ -146,6 +146,23 @@ module.exports = async (req, res) => {
     return res.end(JSON.stringify({ items: paged, total, authors: {} }));
   }
 
+  if (pathname === '/auth/api/ext/me') {
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    return res.end(JSON.stringify({
+      ok: true,
+      uid: 852186094,
+      name: 'VK User',
+      shops: [],
+      groups: [],
+      summary: { income: 0, clicks: 0, orders: 0, posts: 0 },
+    }));
+  }
+
+  if (pathname === '/auth/api/ext/users') {
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    return res.end(JSON.stringify({ ok: true, users: [] }));
+  }
+
   if (pathname === '/auth/api/admin/info') {
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
     if (sb.isConfigured()) {

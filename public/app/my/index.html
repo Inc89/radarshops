@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Мой кабинет — Радар шопсов</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="/icon.png">
+<link rel="stylesheet" href="/app/common/cab.css?v=1">
+</head>
+<body>
+<div id="hdr"></div>
+<div class="wrap" id="root"><div class="panel empty">Загрузка…</div></div>
+<div id="ftr"></div>
+<script src="/app/common/cab.js?v=1"></script>
+<script>
+"use strict";
+const STATUS_ORDER = { published: "Опубликована", done: "Выполнена", scheduled: "Запланирована", toschedule: "Запланируйте", moderation: "На модерации", inwork: "В работе", rejected: "Отклонена", canceled: "Отменена", other: "Другое" };
+
+function noData(own) {
+  return `<div class="panel" style="padding:24px">
+    <h2 style="margin:0 0 6px">${own ? "Подключите расширение «Шопс Радар»" : "Этот пользователь ещё не прислал статистику"}</h2>
+    ${own ? `<p style="color:var(--muted);margin:0">Расширение собирает статистику из вашего кабинета VK AdBlogger и сохраняет её здесь: какие шопсы вы выложили, сколько каждый принёс, сколько шопсов осталось по каждой группе.</p>
+    <ol class="steps"><li><a href="${STORE_URL}" target="_blank" rel="noopener">Установите расширение из Chrome Web Store</a> (Chrome или Яндекс Браузер).</li>
+      <li>Откройте кабинет <a href="https://adblogger.vk.ru/app/author-placements" target="_blank" rel="noopener">adblogger.vk.ru</a>, справа внизу появится окно «Шопс Радар».</li>
+      <li>Нажмите в нём «Подключить». Статистика будет обновляться сама, пока открыт кабинет.</li></ol>
+    <p style="margin:16px 0 0"><a class="btn lg" href="${STORE_URL}" target="_blank" rel="noopener">Установить расширение</a></p>` : ""}
+  </div>`;
+}
+
+function render(d, me) {
+  const own = d.uid === me.uid;
+  const items = d.items || [];
+  if (!d.sync && !items.length) { $("root").innerHTML = noData(own); return; }
+  const t = totals(items), groups = byGroup(items);
+  const name = own ? "Мой кабинет" : `Кабинет: ${esc(d.name || "id" + d.uid)}`;
+  $("root").innerHTML = `
+    <section class="panel">
+      <div class="ph"><h2>${name}</h2><div class="sp"></div>
+        <span style="color:var(--muted);font-size:13px">${d.sync ? `AdBlogger: ${esc(d.sync.ab_name || "—")}${d.sync.ab_vkid ? ` (<a href="https://vk.com/id${d.sync.ab_vkid}" target="_blank" rel="noopener">id${d.sync.ab_vkid}</a>)` : ""} · обновлено ${ago(d.sync.last)}` : ""}</span></div>
+      <div class="kpis">
+        <div class="kpi"><b class="num acc">${rub(t.predicted)}</b><span>прогноз дохода</span></div>
+        <div class="kpi"><b class="num" style="color:var(--pos)">${rub(t.accrued)}</b><span>начислено</span></div>
+        <div class="kpi"><b class="num">${sp(t.published)}</b><span>опубликовано шопсов</span></div>
+        <div class="kpi"><b class="num">${sp(t.month)}</b><span>шопсов в этом месяце</span></div>
+        <div class="kpi"><b class="num">${sp(t.views)}</b><span>просмотров</span></div>
+        <div class="kpi"><b class="num">${sp(t.clicks)}</b><span>кликов</span></div>
+        <div class="kpi"><b class="num">${sp(t.orders)}</b><span>заказов</span></div>
+        <div class="kpi"><b class="num">${pct(cr(t))}</b><span>конверсия в заказ</span></div>
+        <div class="kpi"><b class="num">${sp(t.buyouts)}</b><span>выкуплено</span></div>
+      </div>
+    </section>
+    <section class="panel"><div class="ph"><h2>Доход по дням</h2></div>${dayChart(d.days || [])}</section>
+    <section class="panel"><div class="ph"><h2>По группам (${groups.length})</h2><div class="sp"></div><button class="btn sec sm" id="gcsv">CSV</button></div>
+      <div class="sub">«Осталось» — из лимита ${MONTH_LIMIT} шопсов на группу в календарный месяц (считаем опубликованные и запланированные с датой выхода в этом месяце). «Мест» — свободные из ${SLOTS} активных заявок.</div>
+      <div id="gt"></div></section>
+    <section class="panel"><div class="ph"><h2>Шопсы (${items.length})</h2><div class="sp"></div><button class="btn sec sm" id="scsv">CSV</button></div>
+      <div class="tool"><input id="sq" type="search" placeholder="Товар, группа, номер"><select id="sg"><option value="">Все группы</option>${groups.map((g) => `<option>${esc(g.name)}</option>`).join("")}</select>
+        <select id="ss"><option value="">Все статусы</option>${Object.entries(STATUS_ORDER).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select></div>
+      <div id="st"></div></section>`;
+
+  const lv = (n) => `<span class="${n <= 0 ? "bad" : n <= 5 ? "mid" : "ok"}">${n}</span>`;
+  const gcols = [
+    ["Группа", "name", (g) => g.link ? `<a href="${safeHref(g.link)}" target="_blank" rel="noopener">${esc(g.name)}</a>` : esc(g.name), "l"],
+    ["Опубл.", "published", (g) => sp(g.published)], ["В месяце", "month", (g) => sp(g.month)], ["Осталось", "left", (g) => lv(g.left)],
+    ["Мест", "free", (g) => `<span class="${g.free ? "ok" : "bad"}">${g.free}/${SLOTS}</span>`], ["Просмотры", "views", (g) => sp(g.views)], ["Клики", "clicks", (g) => sp(g.clicks)],
+    ["Заказы", "orders", (g) => sp(g.orders)], ["Конв.", "cr", (g) => pct(cr(g)), "", cr], ["Прогноз", "predicted", (g) => rub(g.predicted), "money"], ["Начислено", "accrued", (g) => rub(g.accrued)],
+    ["Последний", "last", (g) => msk(g.last)],
+  ];
+  sortable($("gt"), gcols, groups, { k: "predicted", d: -1 },
+    `<td class="l">Итого</td><td>${sp(t.published)}</td><td>${sp(t.month)}</td><td>${sp(groups.reduce((a, g) => a + g.left, 0))}</td><td>${groups.reduce((a, g) => a + g.free, 0)}</td><td>${sp(t.views)}</td><td>${sp(t.clicks)}</td><td>${sp(t.orders)}</td><td>${pct(cr(t))}</td><td>${rub(t.predicted)}</td><td>${rub(t.accrued)}</td><td></td>`);
+
+  const scols = [
+    ["", null, (p) => p.thumb ? `<img class="mini" loading="lazy" src="${safeHref(p.thumb)}" alt="">` : "", ""],
+    ["Товар", "product", (p) => `<a class="t2" href="https://adblogger.vk.ru${esc(p.card || "")}" target="_blank" rel="noopener">${esc(p.product)}</a><small>№${esc(p.number)} · ${p.price ? rub(p.price) : ""}${p.rate ? " · " + Math.round(p.rate * 100) + "%" : ""}</small>`, "l"],
+    ["Группа", "community", (p) => `${esc(p.community)}`, "l"],
+    ["Статус", "status", (p) => `<span class="pill ${esc(p.group)}">${esc(p.status)}</span>${p.comment ? `<small title="${esc(p.comment)}">${esc(p.comment.slice(0, 60))}</small>` : ""}`, "l"],
+    ["Выход", "publishAt", (p) => msk(p.publishAt)], ["Просмотры", "views", (p) => p.views == null ? "—" : `<span title="замер ${p.views_ts ? ago(p.views_ts) : ""}">${sp(p.views)}</span>`], ["Клики", "clicks", (p) => sp(p.clicks)], ["Заказы", "orders", (p) => sp(p.orders)],
+    ["Конв.", "cr", (p) => pct(cr(p)), "", cr],
+    ["Выкупы", "buyouts", (p) => sp(p.buyouts)], ["Прогноз", "predicted", (p) => rub(p.predicted), "money"],
+    ["Начислено", "acc", (p) => rub(accrued(p)), "", accrued],
+    ["", null, (p) => [p.url ? `<a href="${safeHref(p.url)}" target="_blank" rel="noopener">пост</a>` : "", p.ozon ? `<a href="${safeHref(p.ozon)}" target="_blank" rel="noopener">ozon</a>` : ""].filter(Boolean).join(" · ")],
+  ];
+  const state = { k: "predicted", d: -1 };
+  const filt = () => {
+    const q = $("sq").value.trim().toLowerCase(), g = $("sg").value, s = $("ss").value;
+    const list = items.filter((p) => (!g || p.community === g) && (!s || p.group === s) && (!q || `${p.product} ${p.community} ${p.number}`.toLowerCase().includes(q)));
+    const tt = totals(list);
+    sortable($("st"), scols, list, state, `<td></td><td class="l">${list.length} ${plural(list.length, "шопс", "шопса", "шопсов")}</td><td></td><td></td><td></td><td>${sp(tt.views)}</td><td>${sp(tt.clicks)}</td><td>${sp(tt.orders)}</td><td>${pct(cr(tt))}</td><td>${sp(tt.buyouts)}</td><td>${rub(tt.predicted)}</td><td>${rub(tt.accrued)}</td><td></td>`);
+    return list;
+  };
+  ["sq", "sg", "ss"].forEach((id) => ($(id).oninput = filt));
+  filt();
+  const fn = own ? "мои" : "id" + d.uid;
+  $("gcsv").onclick = () => csvDownload(`группы_${fn}.csv`, [["Группа", "name"], ["Ссылка", "link"], ["Опубликовано", "published"], ["В этом месяце", "month"], ["Осталось из 30", "left"], ["Свободно мест", "free"], ["Просмотры", "views"], ["Клики", "clicks"], ["Заказы", "orders"], ["Конверсия %", (g) => g.clicks ? cr(g).toFixed(2).replace(".", ",") : ""], ["Выкупы", "buyouts"], ["Прогноз ₽", (g) => Math.round(g.predicted)], ["Начислено ₽", (g) => Math.round(g.accrued)]], groups);
+  $("scsv").onclick = () => csvDownload(`шопсы_${fn}.csv`, [["Номер", "number"], ["Статус", "status"], ["Группа", "community"], ["Товар", "product"], ["Цена ₽", "price"], ["Процент", "rate"], ["Выход (МСК)", (p) => msk(p.publishAt)], ["Просмотры", "views"], ["Клики", "clicks"], ["Заказы", "orders"], ["Конверсия %", (p) => p.clicks ? cr(p).toFixed(2).replace(".", ",") : ""], ["Выкупы", "buyouts"], ["Прогноз ₽", "predicted"], ["Начислено ₽", accrued], ["Пост", "url"], ["Ozon", "ozon"], ["Комментарий", "comment"]], filt());
+}
+
+(async function () {
+  const me = (await api("/auth/me")).data;
+  $("hdr").innerHTML = header(me, "my"); $("ftr").innerHTML = footer();
+  if (!me.auth) {
+    $("root").innerHTML = `<div class="panel" style="padding:24px"><h2 style="margin:0 0 8px">Войдите, чтобы открыть личный кабинет</h2>
+      <p style="color:var(--muted);margin:0 0 16px">В кабинете собирается статистика ваших шопсов из VK AdBlogger — её присылает расширение «Шопс Радар».</p>
+      <a class="btn lg" href="/auth/login?next=/app/my/">Войти через VK ID</a></div>`; return;
+  }
+  const uid = new URLSearchParams(location.search).get("uid");
+  const r = await api("/auth/api/ext/me" + (uid ? "?uid=" + encodeURIComponent(uid) : ""));
+  if (r.status !== 200) { $("root").innerHTML = `<div class="panel empty">Не удалось загрузить статистику, обновите страницу.</div>`; return; }
+  if (uid && me.plan === "admin") {
+    const u = await api("/auth/api/ext/users");
+    const row = (u.data.users || []).find((x) => String(x.uid) === uid);
+    r.data.name = row ? row.name : null;
+  }
+  render(r.data, me);
+})();
+</script>
+</body>
+</html>
