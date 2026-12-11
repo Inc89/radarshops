@@ -74,6 +74,39 @@
   </div>
   <div id="keys-list"></div>
 </div>
+<div class="card">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+    <h2 style="margin:0">Документация API для агента / интеграции</h2>
+    <button class="btn" onclick="copyDocs()">Скопировать</button>
+  </div>
+  <pre id="api-docs" style="background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:12px;overflow:auto;font-size:12px;line-height:1.5;color:var(--text);white-space:pre-wrap">Base URL: https://radarshops-live.vercel.app
+Auth Header: X-API-Key: &lt;API_KEY&gt; (или Authorization: Bearer &lt;API_KEY&gt;)
+
+1. Получить список групп (для внешнего софта)
+GET /api/v1/groups?limit=100&amp;offset=0&amp;chart=1&amp;min_members=1000
+- limit: 1..1000 (по умолчанию 100)
+- offset: смещение для пагинации
+- chart: 1 — только группы из Шопс Чарта
+- min_members: минимальное число подписчиков
+Ответ: { ok: true, total, limit, offset, items: [{ id, name, members, chart, chart_stage, updated_at }] }
+
+2. Получить шопсы (посты с товарами Ozon)
+GET /auth/api/shops?page=1&amp;age=30&amp;mem=0&amp;hot=0&amp;viral=0&amp;chart=0&amp;sort=p&amp;q=
+- page: номер страницы (по 40 шт.)
+- age: возраст в днях (1, 3, 7, 30)
+- hot: 1 — взлетают сейчас; viral: 1 — вирусные; chart: 1 — из Шопс Чарта
+- sort: p (потенциал), s (скорость/ч), v (просмотры), x (вирусность), l (лайки), a (свежие)
+Ответ: { items: [...], total }
+
+3. Получить общую статистику сервиса
+GET /auth/api/stats
+Ответ: { shops_24h, authors_24h, total_shops, total_groups, chart_groups, updated }
+
+4. Управление API-ключами
+GET /api/admin/keys — список ключей
+POST /api/admin/keys { "name": "Мой софт" } — создать ключ
+DELETE /api/admin/keys?id=&lt;ID&gt; — отозвать ключ</pre>
+</div>
 <script>
 async function load() {
   const [st, sh, info] = await Promise.all([
@@ -139,6 +172,10 @@ async function createKey() {
 async function deleteKey(id) {
   await fetch('/api/admin/keys?id=' + id, { method:'DELETE' });
   loadKeys();
+}
+function copyDocs() {
+  navigator.clipboard.writeText(document.getElementById('api-docs').textContent);
+  document.getElementById('status-msg').textContent = 'Документация скопирована в буфер обмена';
 }
 load();
 loadKeys();
