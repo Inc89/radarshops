@@ -20,6 +20,7 @@ module.exports = async (req, res) => {
       if (!expected) return send(res, 503, { ok: false, error: 'ADMIN_TOKEN не задан в Vercel' });
       const password = String(readBody(req).password || '').trim();
       if (!password || !sameSecret(password, expected)) {
+        await new Promise((r) => setTimeout(r, 1500)); // замедляем подбор пароля
         return send(res, 401, { ok: false, need_login: true, error: 'Неверный пароль' });
       }
       setAdminSession(res, expected);
