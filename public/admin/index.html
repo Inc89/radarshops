@@ -62,6 +62,18 @@
     <div class="list" id="groups-list">Загрузка...</div>
   </section>
 </div>
+<div class="card">
+  <h2>API-ключи для внешнего софта</h2>
+  <div style="color:var(--muted);font-size:13px;margin-bottom:10px">
+    Endpoint: <code>GET https://radarshops-live.vercel.app/api/v1/groups?limit=100&amp;offset=0&amp;chart=1</code><br>
+    Заголовок: <code>X-API-Key: &lt;ваш_ключ&gt;</code> (или <code>Authorization: Bearer &lt;ваш_ключ&gt;</code>)
+  </div>
+  <div class="row" style="margin-bottom:12px">
+    <input id="new-key-name" placeholder="Название интеграции (например, Мой бот)" style="flex:1;padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text)">
+    <button class="btn" onclick="createKey()">Создать API-ключ</button>
+  </div>
+  <div id="keys-list"></div>
+</div>
 <script>
 async function load() {
   const [st, sh, info] = await Promise.all([
@@ -103,7 +115,33 @@ async function runCollect() {
   document.getElementById('status-msg').textContent = r.message || 'Готово';
   load();
 }
+async function loadKeys() {
+  const res = await fetch('/api/admin/keys').then(r=>r.json()).catch(()=>({items:[]}));
+  const el = document.getElementById('keys-list');
+  const items = res.items || [];
+  if (!items.length) { el.innerHTML = '<div style="color:var(--muted)">Ключей пока нет</div>'; return; }
+  el.innerHTML = items.map(k => `
+    <div class="item" style="gap:10px;flex-wrap:wrap">
+      <div>
+        <strong>${k.name}</strong><br>
+        <code style="user-select:all">${k.api_key}</code>
+      </div>
+      <button class="btn neg" onclick="deleteKey(${k.id})">Отозвать</button>
+    </div>
+  `).join('');
+}
+async function createKey() {
+  const name = document.getElementById('new-key-name').value.trim() || 'Внешний софт';
+  await fetch('/api/admin/keys', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({name}) });
+  document.getElementById('new-key-name').value = '';
+  loadKeys();
+}
+async function deleteKey(id) {
+  await fetch('/api/admin/keys?id=' + id, { method:'DELETE' });
+  loadKeys();
+}
 load();
+loadKeys();
 </script>
 </body>
 </html>
