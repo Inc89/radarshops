@@ -1,8 +1,7 @@
 {
   "version": 2,
-  "functions": {
-    "api/auth/[...slug].js": {
-      "includeFiles": "data/**"
-    }
-  }
+  "rewrites": [
+    { "source": "/auth/api/keys", "destination": "/api/auth/api/keys" },
+    { "source": "/auth/api/groups", "destination": "/api/auth/api/groups" }
+  ]
 }
