@@ -65,9 +65,15 @@
 <div class="card">
   <h2>API-ключи для внешнего софта</h2>
   <div style="color:var(--muted);font-size:13px;margin-bottom:10px">
-    Endpoint: <code>GET https://radarshops-live.vercel.app/auth/api/stats?action=groups&amp;limit=100&amp;offset=0&amp;chart=1</code><br>
+    Endpoints: <code>GET https://radarshops-live.vercel.app/api/v1/stats | shops | groups | csv | meta</code><br>
     Заголовок: <code>X-API-Key: &lt;ваш_ключ&gt;</code> (или <code>Authorization: Bearer &lt;ваш_ключ&gt;</code>)
   </div>
+  <div class="row" style="margin-bottom:12px">
+    <input id="admin-token" type="password" autocomplete="off" placeholder="Админ-токен (ADMIN_TOKEN)" style="flex:1;padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text)">
+    <button class="btn" onclick="saveToken()">Сохранить токен</button>
+  </div>
+  <div id="keys-msg" style="color:var(--muted);font-size:13px;margin-bottom:8px"></div>
+  <div id="new-key-box" style="display:none;margin-bottom:12px;padding:12px;border-radius:8px;border:2px solid var(--acc, #4a8);background:var(--bg)"></div>
   <div class="row" style="margin-bottom:12px">
     <input id="new-key-name" placeholder="Название интеграции (например, Мой бот)" style="flex:1;padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text)">
     <button class="btn" onclick="createKey()">Создать API-ключ</button>
@@ -80,32 +86,46 @@
     <button class="btn" onclick="copyDocs()">Скопировать</button>
   </div>
   <pre id="api-docs" style="background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:12px;overflow:auto;font-size:12px;line-height:1.5;color:var(--text);white-space:pre-wrap">Base URL: https://radarshops-live.vercel.app
-Auth Header: X-API-Key: &lt;API_KEY&gt; (или Authorization: Bearer &lt;API_KEY&gt;)
+Авторизация: заголовок X-API-Key: &lt;API_KEY&gt; (или Authorization: Bearer &lt;API_KEY&gt;).
+Ключ в query-строке не принимается. Все ответы — JSON (кроме /csv), CORS открыт.
 
-1. Получить список групп (для внешнего софта)
-GET /auth/api/stats?action=groups&amp;limit=100&amp;offset=0&amp;chart=1&amp;min_members=1000
-- limit: 1..1000 (по умолчанию 100)
-- offset: смещение для пагинации
+1. GET /api/v1/stats
+Общая статистика сервиса.
+Ответ: { ok, updated, chart_stage, stats: { shops_24h, authors_24h, found_old_24h, tracked, total, site, groups, chart_groups } }
+
+2. GET /api/v1/shops
+Шопсы (посты VK с товарами Ozon). Параметры:
+- page: номер страницы, с 1 (по умолчанию 1)
+- per_page: 1..1000 (по умолчанию 40)
+- age: возраст в днях (0 = любой)
+- mem: &gt;0 — до N подписчиков; &lt;0 — от |N| подписчиков
+- hot: 1 — взлетают сейчас; viral: 1 — вирусные (viral &gt;= 10); chart: 1 — из Шопс Чарта
+- q: поиск по названию, заголовку, группе, ключу Ozon
+- sort: p потенциал, s скорость сейчас, v просмотры, x вирусность, d средняя скорость, l лайки, a сначала новые
+- since: unix-секунды, только шопсы с last_ts &gt;= since
+- sku: точное совпадение артикула Ozon
+- url: точное совпадение wall-&lt;owner&gt;_&lt;post&gt;
+Ответ: { ok, total, page, per_page, items: [ все поля шопса ] }
+
+3. GET /api/v1/groups
+Группы VK. Параметры:
+- limit: 1..1000 (по умолчанию 100), offset: смещение
 - chart: 1 — только группы из Шопс Чарта
-- min_members: минимальное число подписчиков
-Ответ: { ok: true, total, limit, offset, items: [{ id, name, members, chart, chart_stage, updated_at }] }
+- min_members: минимум подписчиков
+- q: поиск по названию
+- sort: chart (по умолчанию), members, updated
+Ответ: { ok, total, limit, offset, items: [{ id, name, members, chart, chart_stage, updated_at }] }
 
-2. Получить шопсы (посты с товарами Ozon)
-GET /auth/api/shops?page=1&amp;age=30&amp;mem=0&amp;hot=0&amp;viral=0&amp;chart=0&amp;sort=p&amp;q=
-- page: номер страницы (по 40 шт.)
-- age: возраст в днях (1, 3, 7, 30)
-- hot: 1 — взлетают сейчас; viral: 1 — вирусные; chart: 1 — из Шопс Чарта
-- sort: p (потенциал), s (скорость/ч), v (просмотры), x (вирусность), l (лайки), a (свежие)
-Ответ: { items: [...], total }
+4. GET /api/v1/csv
+Те же параметры, что у /api/v1/shops (per_page до 1000). Ответ — CSV (UTF-8 с BOM).
 
-3. Получить общую статистику сервиса
-GET /auth/api/stats
-Ответ: { shops_24h, authors_24h, total_shops, total_groups, chart_groups, updated }
+5. GET /api/v1/meta
+Справочники интерфейса: tabs, presets, sorts, mems, ages, defaults и fields (описание полей шопса).
+Ответ: { ok, tabs, presets, sorts, mems, ages, defaults, fields }
 
-4. Управление API-ключами
-GET /auth/api/stats?action=keys — список ключей
-POST /auth/api/stats?action=keys { "name": "Мой софт" } — создать ключ
-DELETE /auth/api/stats?action=keys&amp;id=&lt;ID&gt; — отозвать ключ</pre>
+Ошибки:
+- 401 { ok: false, error: "Invalid or missing API key" }
+- 500 { ok: false, error: "..." }</pre>
 </div>
 <script>
 async function load() {
@@ -148,29 +168,70 @@ async function runCollect() {
   document.getElementById('status-msg').textContent = r.message || 'Готово';
   load();
 }
+function esc(v) {
+  return String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function fmtDate(v) { return v ? new Date(v).toLocaleString('ru-RU') : '—'; }
+function adminHeaders(extra) {
+  return Object.assign({ 'X-Admin-Token': localStorage.getItem('rs_admin_token') || '' }, extra || {});
+}
+function keysMsg(t) { document.getElementById('keys-msg').textContent = t || ''; }
+function saveToken() {
+  const el = document.getElementById('admin-token');
+  localStorage.setItem('rs_admin_token', el.value.trim());
+  el.value = '';
+  keysMsg('Токен сохранён');
+  loadKeys();
+}
+async function keysApi(url, opts) {
+  const r = await fetch(url, Object.assign({}, opts, { headers: adminHeaders(opts && opts.headers) }));
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    keysMsg((data && data.error) || ('Ошибка ' + r.status));
+    return null;
+  }
+  keysMsg('');
+  return data;
+}
 async function loadKeys() {
-  const res = await fetch('/auth/api/stats?action=keys').then(r=>r.json()).catch(()=>({items:[]}));
   const el = document.getElementById('keys-list');
+  const res = await keysApi('/api/admin/keys');
+  if (!res) { el.innerHTML = ''; return; }
   const items = res.items || [];
   if (!items.length) { el.innerHTML = '<div style="color:var(--muted)">Ключей пока нет</div>'; return; }
   el.innerHTML = items.map(k => `
     <div class="item" style="gap:10px;flex-wrap:wrap">
       <div>
-        <strong>${k.name}</strong><br>
-        <code style="user-select:all">${k.api_key}</code>
+        <strong>${esc(k.name)}</strong><br>
+        <code>${esc(k.key_preview)}</code><br>
+        <span style="color:var(--muted);font-size:12px">создан: ${esc(fmtDate(k.created_at))} · использован: ${esc(fmtDate(k.last_used_at))}</span>
       </div>
-      <button class="btn neg" onclick="deleteKey(${k.id})">Отозвать</button>
+      <button class="btn neg" onclick="deleteKey(${Number(k.id)})">Отозвать</button>
     </div>
   `).join('');
 }
 async function createKey() {
   const name = document.getElementById('new-key-name').value.trim() || 'Внешний софт';
-  await fetch('/auth/api/stats?action=keys', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({name}) });
+  const res = await keysApi('/api/admin/keys', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({name}) });
+  if (!res) return;
   document.getElementById('new-key-name').value = '';
+  const box = document.getElementById('new-key-box');
+  box.style.display = 'block';
+  box.innerHTML = `
+    <div style="margin-bottom:6px"><strong>${esc(res.item.name)}</strong> — новый ключ:</div>
+    <code id="new-key-val" style="user-select:all;word-break:break-all;font-size:14px">${esc(res.item.api_key)}</code>
+    <div style="margin-top:8px"><button class="btn" onclick="copyKey()">Копировать</button></div>
+    <div style="color:var(--muted);font-size:12px;margin-top:8px">Сохраните ключ сейчас, позже он будет показан только частично</div>
+  `;
   loadKeys();
 }
+function copyKey() {
+  navigator.clipboard.writeText(document.getElementById('new-key-val').textContent);
+  keysMsg('Ключ скопирован в буфер обмена');
+}
 async function deleteKey(id) {
-  await fetch('/auth/api/stats?action=keys&id=' + id, { method:'DELETE' });
+  if (!confirm('Отозвать ключ?')) return;
+  await keysApi('/api/admin/keys?id=' + encodeURIComponent(id), { method:'DELETE' });
   loadKeys();
 }
 function copyDocs() {

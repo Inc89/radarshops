@@ -46,3 +46,8 @@ create index if not exists idx_shops_pot on public.shops (pot desc);
 create index if not exists idx_shops_sn on public.shops (sn desc);
 create index if not exists idx_shops_date on public.shops (date desc);
 create index if not exists idx_shops_age on public.shops (age_h asc);
+
+-- API-ключи для внешнего софта
+create table if not exists public.api_keys (id bigserial primary key, name text not null default '', api_key text not null unique, created_at timestamptz not null default now(), last_used_at timestamptz);
+-- RLS нужно включить без публичных политик (доступ только через service key):
+-- alter table public.api_keys enable row level security;

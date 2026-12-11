@@ -1,7 +1,10 @@
 {
   "version": 2,
+  "framework": null,
+  "buildCommand": "",
+  "outputDirectory": "public",
   "rewrites": [
-    { "source": "/auth/api/keys", "destination": "/api/auth/api/keys" },
-    { "source": "/auth/api/groups", "destination": "/api/auth/api/groups" }
+    { "source": "/auth/me", "destination": "/api/auth/me" },
+    { "source": "/auth/api/:path*", "destination": "/api/auth/api/:path*" }
   ]
 }
