@@ -141,18 +141,25 @@ async function runOnce() {
   const groupsArr = JSON.parse(fs.readFileSync(GROUPS_PATH, 'utf8'));
   const groupsSet = new Set(groupsArr.map(String));
   const chartMap = new Map();
+  const updatedAtMap = new Map();
 
   if (sb.isConfigured()) {
     const dbGroups = await sb.getGroups();
     for (const g of dbGroups) {
       groupsSet.add(String(g.id));
       if (g.chart > 0) chartMap.set(String(g.id), { chart: g.chart, chart_stage: g.chart_stage || '' });
+      updatedAtMap.set(String(g.id), g.updated_at || 0);
     }
   }
 
   await syncShopsChart(groupsSet, chartMap);
   await discoverGroups(groupsSet);
-  const allGroups = [...groupsSet];
+  const allGroups = [...groupsSet].sort((a, b) => {
+    const aChart = chartMap.has(a) ? 1 : 0;
+    const bChart = chartMap.has(b) ? 1 : 0;
+    if (aChart !== bChart) return bChart - aChart;
+    return (updatedAtMap.get(a) || 0) - (updatedAtMap.get(b) || 0);
+  });
   fs.writeFileSync(GROUPS_PATH, JSON.stringify(allGroups, null, 2), 'utf8');
 
   let byUrl = new Map();
@@ -164,12 +171,18 @@ async function runOnce() {
   }
 
   const now = Math.floor(Date.now() / 1000);
+  const startTime = Date.now();
+  const MAX_RUN_MS = Number(process.env.MAX_RUN_MS || 45 * 60 * 1000);
   console.log(`[${new Date().toLocaleTimeString('ru-RU')}] Р“СЂСѓРїРї РґР»СЏ РѕР±С…РѕРґР°: ${allGroups.length}`);
 
   const updatedGroups = [];
   const updatedShops = [];
 
   for (const groupId of allGroups) {
+    if (!IS_LOOP && Date.now() - startTime > MAX_RUN_MS) {
+      console.log('Достигнут лимит времени запуска (45 мин), сохраняем прогресс и завершаем цикл.');
+      break;
+    }
     try {
       const gInfoRes = await vk('groups.getById', {
         group_id: groupId,
