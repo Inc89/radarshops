@@ -65,7 +65,7 @@
 <div class="card">
   <h2>API-ключи для внешнего софта</h2>
   <div style="color:var(--muted);font-size:13px;margin-bottom:10px">
-    Endpoint: <code>GET https://radarshops-live.vercel.app/auth/api/groups?limit=100&amp;offset=0&amp;chart=1</code><br>
+    Endpoint: <code>GET https://radarshops-live.vercel.app/auth/api/stats?action=groups&amp;limit=100&amp;offset=0&amp;chart=1</code><br>
     Заголовок: <code>X-API-Key: &lt;ваш_ключ&gt;</code> (или <code>Authorization: Bearer &lt;ваш_ключ&gt;</code>)
   </div>
   <div class="row" style="margin-bottom:12px">
@@ -83,7 +83,7 @@
 Auth Header: X-API-Key: &lt;API_KEY&gt; (или Authorization: Bearer &lt;API_KEY&gt;)
 
 1. Получить список групп (для внешнего софта)
-GET /auth/api/groups?limit=100&amp;offset=0&amp;chart=1&amp;min_members=1000
+GET /auth/api/stats?action=groups&amp;limit=100&amp;offset=0&amp;chart=1&amp;min_members=1000
 - limit: 1..1000 (по умолчанию 100)
 - offset: смещение для пагинации
 - chart: 1 — только группы из Шопс Чарта
@@ -103,9 +103,9 @@ GET /auth/api/stats
 Ответ: { shops_24h, authors_24h, total_shops, total_groups, chart_groups, updated }
 
 4. Управление API-ключами
-GET /auth/api/keys — список ключей
-POST /auth/api/keys { "name": "Мой софт" } — создать ключ
-DELETE /auth/api/keys?id=&lt;ID&gt; — отозвать ключ</pre>
+GET /auth/api/stats?action=keys — список ключей
+POST /auth/api/stats?action=keys { "name": "Мой софт" } — создать ключ
+DELETE /auth/api/stats?action=keys&amp;id=&lt;ID&gt; — отозвать ключ</pre>
 </div>
 <script>
 async function load() {
@@ -149,7 +149,7 @@ async function runCollect() {
   load();
 }
 async function loadKeys() {
-  const res = await fetch('/auth/api/keys').then(r=>r.json()).catch(()=>({items:[]}));
+  const res = await fetch('/auth/api/stats?action=keys').then(r=>r.json()).catch(()=>({items:[]}));
   const el = document.getElementById('keys-list');
   const items = res.items || [];
   if (!items.length) { el.innerHTML = '<div style="color:var(--muted)">Ключей пока нет</div>'; return; }
@@ -165,12 +165,12 @@ async function loadKeys() {
 }
 async function createKey() {
   const name = document.getElementById('new-key-name').value.trim() || 'Внешний софт';
-  await fetch('/auth/api/keys', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({name}) });
+  await fetch('/auth/api/stats?action=keys', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({name}) });
   document.getElementById('new-key-name').value = '';
   loadKeys();
 }
 async function deleteKey(id) {
-  await fetch('/auth/api/keys?id=' + id, { method:'DELETE' });
+  await fetch('/auth/api/stats?action=keys&id=' + id, { method:'DELETE' });
   loadKeys();
 }
 function copyDocs() {
