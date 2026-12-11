@@ -178,7 +178,10 @@ async function runOnce() {
   const updatedGroups = [];
   const updatedShops = [];
 
+  let processed = 0;
+  let foundShops = 0;
   for (const groupId of allGroups) {
+    processed++;
     if (!IS_LOOP && Date.now() - startTime > MAX_RUN_MS) {
       console.log('Достигнут лимит времени запуска (45 мин), сохраняем прогресс и завершаем цикл.');
       break;
@@ -272,11 +275,17 @@ async function runOnce() {
 
         byUrl.set(postUrl, shopObj);
         updatedShops.push(shopObj);
+        foundShops++;
+      }
+
+      if (processed % 50 === 0) {
+        console.log(`[${new Date().toLocaleTimeString('ru-RU')}] Прогресс: ${processed}/${allGroups.length} групп | Найдено шопсов: ${foundShops} | В очереди на запись: ${updatedShops.length}`);
       }
 
       if (sb.isConfigured() && updatedShops.length >= 50) {
         await sb.upsertGroups(updatedGroups.splice(0));
         await sb.upsertShops(updatedShops.splice(0));
+        console.log(`Сохранена партия в Supabase (всего шопсов в базе: ${byUrl.size})`);
       }
     } catch (err) {
       console.error(`Ошибка по группе ${groupId}:`, err.message);
