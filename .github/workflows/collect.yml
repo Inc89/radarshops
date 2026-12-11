@@ -5,6 +5,12 @@ on:
     - cron: '0 */4 * * *'
     - cron: '0 3 1 * *'
   workflow_dispatch:
+    inputs:
+      fetch_chart:
+        description: 'Проверить новые этапы Шопс Чарта'
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: write
@@ -20,11 +26,11 @@ jobs:
           node-version: '22'
 
       - name: Install Playwright Chromium
-        if: github.event.schedule == '0 3 1 * *' || github.event_name == 'workflow_dispatch'
+        if: github.event.schedule == '0 3 1 * *' || inputs.fetch_chart == true
         run: npm install --no-save playwright && npx playwright install chromium
 
       - name: Fetch all Shops Chart stages & tabs
-        if: github.event.schedule == '0 3 1 * *' || github.event_name == 'workflow_dispatch'
+        if: github.event.schedule == '0 3 1 * *' || inputs.fetch_chart == true
         run: node fetch_chart.mjs
 
       - name: Run collector
