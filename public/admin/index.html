@@ -6,67 +6,84 @@
 <meta name="robots" content="noindex,nofollow">
 <title>Админка — Радар шопсов</title>
 <style>
-  :root{
-    --ink:#eef1f6;--muted:rgba(226,232,240,.62);--acc:#6c8cff;--acc2:#8b5cf6;--pos:#22c55e;--neg:#f43f5e;
-    --glass:rgba(255,255,255,.06);--glass2:rgba(255,255,255,.09);--line:rgba(255,255,255,.12);
-    --bg:rgba(255,255,255,.04);--border:rgba(255,255,255,.14);--text:var(--ink);--card:var(--glass);--card2:var(--glass2);
-    --r:18px;--shadow:0 10px 40px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.08)
-  }
-  *{box-sizing:border-box}
-  html{min-height:100%;background:#07080d}
-  body{margin:0;min-height:100vh;color:var(--ink);font:14px/1.55 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
-    background:
-      radial-gradient(900px 600px at 8% -10%,rgba(108,140,255,.35),transparent 60%),
-      radial-gradient(800px 600px at 100% 10%,rgba(139,92,246,.30),transparent 60%),
-      radial-gradient(700px 500px at 50% 110%,rgba(34,197,94,.16),transparent 60%),#07080d;
-    background-attachment:fixed}
-  code{font:12.5px/1.4 ui-monospace,SFMono-Regular,Consolas,monospace;background:rgba(255,255,255,.07);padding:1px 6px;border-radius:6px}
-  .top{position:sticky;top:0;z-index:5;margin:14px auto 0;max-width:992px;height:56px;padding:0 20px;display:flex;align-items:center;justify-content:space-between;
-    background:var(--glass);border:1px solid var(--line);border-radius:var(--r);backdrop-filter:blur(18px) saturate(140%);-webkit-backdrop-filter:blur(18px) saturate(140%);box-shadow:var(--shadow)}
-  .top b{font-size:16px;letter-spacing:.2px;background:linear-gradient(90deg,#fff,#c7d2fe);-webkit-background-clip:text;background-clip:text;color:transparent}
-  .top a{color:var(--ink);opacity:.8;text-decoration:none;font-weight:500;padding:6px 12px;border-radius:10px;transition:.2s}
-  .top a:hover{opacity:1;background:rgba(255,255,255,.08)}
-  .wrap{max-width:992px;margin:16px auto;padding:0 16px;display:grid;gap:16px}
-  .card{background:var(--glass);border:1px solid var(--line);border-radius:var(--r);padding:22px;backdrop-filter:blur(18px) saturate(140%);-webkit-backdrop-filter:blur(18px) saturate(140%);box-shadow:var(--shadow)}
-  body > .card{max-width:960px;margin:16px auto}
-  @media (max-width:992px){body > .card{margin:16px}}
-  h2{margin:0 0 14px;font-size:17px;font-weight:600;letter-spacing:.2px}
-  .kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
-  .kpi{background:var(--glass2);border:1px solid var(--line);padding:16px;border-radius:14px}
-  .kpi b{display:block;font-size:24px;font-weight:650}
-  .kpi span{color:var(--muted);font-size:12px}
-  .row{display:flex;gap:10px;margin-bottom:12px;flex-wrap:wrap}
-  input{flex:1;min-width:200px;height:42px;border-radius:12px!important;border:1px solid var(--border)!important;background:rgba(255,255,255,.05)!important;color:var(--ink)!important;padding:0 14px!important;outline:0;transition:.2s;font:inherit}
-  input::placeholder{color:rgba(226,232,240,.4)}
-  input:focus{border-color:rgba(108,140,255,.8)!important;box-shadow:0 0 0 4px rgba(108,140,255,.18)}
-  .btn{height:42px;padding:0 18px;border-radius:12px;border:1px solid rgba(255,255,255,.16);color:#fff;font:600 14px/1 inherit;cursor:pointer;
-    background:linear-gradient(135deg,var(--acc),var(--acc2));box-shadow:0 6px 20px rgba(108,140,255,.30);transition:transform .15s,box-shadow .2s,opacity .2s}
-  .btn:hover{transform:translateY(-1px);box-shadow:0 10px 26px rgba(108,140,255,.40)}
-  .btn:active{transform:none}
-  .btn.pos{background:linear-gradient(135deg,#22c55e,#14b8a6);box-shadow:0 6px 20px rgba(34,197,94,.28)}
-  .btn.neg{background:rgba(244,63,94,.16);border-color:rgba(244,63,94,.45);color:#fecdd3;box-shadow:none;height:32px;padding:0 12px;font-size:12px}
-  .list{display:grid;gap:8px;max-height:360px;overflow-y:auto}
-  .item{display:flex;align-items:center;justify-content:space-between;background:var(--glass2);border:1px solid var(--line);padding:10px 14px;border-radius:12px;margin-bottom:8px}
-  .msg{margin-top:10px;font-size:13px;color:var(--muted)}
-  pre{border-radius:12px!important}
-  #new-key-box{border:1px solid rgba(34,197,94,.55)!important;background:rgba(34,197,94,.08)!important;border-radius:14px!important}
-  body.locked > *:not(.top):not(#login-screen){display:none!important}
-  body:not(.locked) #login-screen,body.locked .top .nav-in{display:none!important}
-  #login-screen{max-width:400px;margin:12vh auto 0;padding:0 16px}
-  #login-screen .card{padding:30px}
-  #login-screen h2{font-size:20px;margin-bottom:18px;text-align:center}
-  #login-msg{text-align:center;color:#fda4af}
+:root{
+  --bg:#ebedf0;--card:#fff;--card2:#f5f6f8;--ink:#000;--ink2:#2c2d2e;--muted:#818c99;--muted2:#99a2ad;
+  --line:#dce1e6;--acc:#0077ff;--acc-h:#0069e0;--acc-soft:#e5f1ff;--acc-ink:#2a5885;
+  --pos:#4bb34b;--pos-soft:#e5f5e5;--hot:#ff6b00;--hot-soft:#fff0e5;--vir:#8c43ea;--vir-soft:#f2eafd;
+  --gold:#e8a400;--gold-soft:#fff6dc;--neg:#e64646;--shadow:0 1px 2px rgba(0,0,0,.06),0 0 0 .5px rgba(0,0,0,.05);
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0a0a0a;--card:#19191a;--card2:#232324;--ink:#e1e3e6;--ink2:#e1e3e6;--muted:#76787a;--muted2:#6d7175;
+  --line:#363738;--acc:#3f8ae0;--acc-h:#5a9be6;--acc-soft:#1c2a3b;--acc-ink:#71aaeb;
+  --pos-soft:#1d2e1d;--hot-soft:#3a2614;--vir-soft:#2a1e3d;--gold-soft:#352b10;--shadow:0 0 0 .5px rgba(255,255,255,.08)}}
+:root[data-theme="dark"]{
+  --bg:#0a0a0a;--card:#19191a;--card2:#232324;--ink:#e1e3e6;--ink2:#e1e3e6;--muted:#76787a;--muted2:#6d7175;
+  --line:#363738;--acc:#3f8ae0;--acc-h:#5a9be6;--acc-soft:#1c2a3b;--acc-ink:#71aaeb;
+  --pos-soft:#1d2e1d;--hot-soft:#3a2614;--vir-soft:#2a1e3d;--gold-soft:#352b10;--shadow:0 0 0 .5px rgba(255,255,255,.08)}
+:root{--border:var(--line);--text:var(--ink)}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.42 -apple-system,BlinkMacSystemFont,"Roboto","Helvetica Neue",Arial,sans-serif}
+a{color:var(--acc);text-decoration:none} a:hover{text-decoration:underline}
+button,input,select{font:inherit;color:inherit}
+code{font:12.5px/1.4 ui-monospace,SFMono-Regular,Consolas,monospace;background:var(--card2);padding:1px 5px;border-radius:5px}
+/* шапка как в дашборде */
+.top{position:sticky;top:0;z-index:20;background:var(--card);border-bottom:.5px solid var(--line);box-shadow:0 1px 0 rgba(0,0,0,.02)}
+.top-in{max-width:1240px;margin:auto;height:52px;padding:0 16px;display:flex;align-items:center;gap:12px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:16px;color:var(--ink);letter-spacing:-.1px}
+.logo:hover{text-decoration:none}
+.logo img{display:block;border-radius:9px}
+.logo small{font-weight:500;font-size:13px;color:var(--muted);margin-left:2px}
+.top .sp{flex:1}
+.nav-in{display:flex;gap:4px}
+.nav-in a{height:32px;display:inline-flex;align-items:center;padding:0 12px;border-radius:8px;color:var(--acc);font-weight:500}
+.nav-in a:hover{background:var(--acc-soft);text-decoration:none}
+/* раскладка */
+.wrap{max-width:1240px;margin:0 auto;padding:16px 16px 0;display:grid;gap:16px}
+.card{background:var(--card);border-radius:12px;box-shadow:var(--shadow);padding:16px 20px}
+body > .card{max-width:1208px;margin:16px auto}
+@media (max-width:1240px){body > .card{margin:16px}}
+h2{margin:0 0 12px;font-size:16px;font-weight:600}
+/* KPI как в дашборде */
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:4px 0}
+.kpi{padding:0 14px;border-left:.5px solid var(--line)} .kpi:first-child{border-left:0;padding-left:0}
+.kpi b{display:block;font-size:20px;font-weight:600;letter-spacing:-.3px}
+.kpi span{color:var(--muted);font-size:12.5px}
+/* поля и кнопки */
+.row{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+input{flex:1;min-width:200px;height:36px!important;border-radius:8px!important;border:0!important;background:var(--card2)!important;color:var(--ink)!important;padding:0 12px!important;outline:0}
+input::placeholder{color:var(--muted2)}
+input:focus{box-shadow:0 0 0 1px var(--acc) inset}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:36px;padding:0 16px;border-radius:8px;border:0;background:var(--acc);color:#fff;font-weight:500;cursor:pointer;white-space:nowrap;text-decoration:none!important}
+.btn:hover{background:var(--acc-h)}
+.btn.pos{background:var(--pos)} .btn.pos:hover{filter:brightness(.95)}
+.btn.neg{background:var(--acc-soft);color:var(--neg);height:30px;padding:0 12px;font-size:13px}
+.btn.neg:hover{filter:brightness(.97)}
+.list{display:grid;gap:6px;max-height:360px;overflow-y:auto}
+.item{display:flex;align-items:center;justify-content:space-between;background:var(--card2);padding:10px 12px;border-radius:10px;margin-bottom:6px}
+.msg{margin-top:10px;font-size:13px;color:var(--muted)}
+pre{background:var(--card2)!important;border:0!important;border-radius:10px!important;color:var(--ink)!important}
+#new-key-box{border:0!important;background:var(--pos-soft)!important;border-radius:10px!important}
+/* вход */
+body.locked > *:not(.top):not(#login-screen){display:none!important}
+body:not(.locked) #login-screen,body.locked .top .nav-in{display:none!important}
+#login-screen{max-width:380px;margin:12vh auto 0;padding:0 16px}
+#login-screen .card{padding:28px 24px}
+#login-screen h2{font-size:18px;margin-bottom:16px;text-align:center}
+#login-screen .btn{height:44px;font-size:15px;border-radius:10px}
+#login-msg{text-align:center;color:var(--neg)}
 </style>
 </head>
 <body class="locked">
-<header class="top">
-  <b>Админка — Радар шопсов</b>
-  <div class="nav-in" style="display:flex;gap:16px">
-    <a href="#" onclick="adminLogout();return false">Выйти</a>
+<header class="top"><div class="top-in">
+  <a class="logo" href="/app/"><img src="/icon.png" width="30" height="30" alt="">Радар шопсов <small>админка</small></a>
+  <div class="sp"></div>
+  <nav class="nav-in">
     <a href="/app/">Открыть дашборд</a>
     <a href="https://github.com/Inc89/radarshops/actions" target="_blank">GitHub Actions (Парсер)</a>
-  </div>
-</header>
+    <a href="#" onclick="adminLogout();return false">Выйти</a>
+  </nav>
+</div></header>
 <div id="login-screen"><div class="card">
   <h2>Вход в админку</h2>
   <form onsubmit="adminLogin();return false">
