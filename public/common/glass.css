@@ -1,0 +1,110 @@
+/* Общая тема «стекло» для всех страниц Радара шопсов (лендинг, дашборд, кабинет, админка).
+   Подключается последней: переопределяет цветовые переменные страниц и добавляет
+   полупрозрачные размытые панели. Разметку и скрипты страниц не трогает. */
+
+:root,
+:root:not([data-theme="light"]),
+:root[data-theme="dark"],
+:root[data-theme="light"] {
+  color-scheme: dark;
+  --bg: #07080d !important;
+  --card: rgba(255, 255, 255, .06) !important;
+  --card2: rgba(255, 255, 255, .08) !important;
+  --ink: #eef1f6 !important;
+  --ink2: #eef1f6 !important;
+  --muted: rgba(226, 232, 240, .62) !important;
+  --muted2: rgba(226, 232, 240, .45) !important;
+  --line: rgba(255, 255, 255, .12) !important;
+  --border: rgba(255, 255, 255, .14) !important;
+  --text: #eef1f6 !important;
+  --acc: #6c8cff !important;
+  --acc-h: #839dff !important;
+  --acc-soft: rgba(108, 140, 255, .16) !important;
+  --acc-ink: #a9bbff !important;
+  --pos: #22c55e !important;
+  --pos-soft: rgba(34, 197, 94, .15) !important;
+  --neg: #f43f5e !important;
+  --neg-soft: rgba(244, 63, 94, .15) !important;
+  --hot: #ff8a3d !important;
+  --hot-soft: rgba(255, 138, 61, .16) !important;
+  --vir: #b28cff !important;
+  --vir-soft: rgba(139, 92, 246, .2) !important;
+  --gold: #f5c04a !important;
+  --gold-soft: rgba(245, 192, 74, .15) !important;
+  --warn: #f5c04a !important;
+  --warn-soft: rgba(245, 192, 74, .15) !important;
+  --shadow: 0 10px 34px rgba(0, 0, 0, .38), inset 0 1px 0 rgba(255, 255, 255, .07) !important;
+  --glass-blur: blur(18px) saturate(140%);
+}
+
+html {
+  min-height: 100%;
+  background:
+    radial-gradient(900px 600px at 8% -10%, rgba(108, 140, 255, .32), transparent 60%),
+    radial-gradient(800px 600px at 100% 8%, rgba(139, 92, 246, .28), transparent 60%),
+    radial-gradient(700px 500px at 50% 110%, rgba(34, 197, 94, .14), transparent 60%),
+    #07080d !important;
+  background-attachment: fixed !important;
+}
+body { background: transparent !important; min-height: 100vh; color: var(--ink); }
+
+/* стеклянные поверхности */
+.top, .panel, .shop, .card, .grid > div, .prices > div {
+  background: var(--card) !important;
+  border: 1px solid var(--line) !important;
+  box-shadow: var(--shadow) !important;
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+}
+.panel, .shop, .card, .grid > div, .prices > div { border-radius: 16px !important; }
+.top { border-width: 0 0 1px !important; background: rgba(12, 14, 22, .55) !important; }
+.top .logo, .top div { color: var(--ink); }
+
+/* вложенные блоки внутри панелей */
+.stats, .kpi, .item, pre, code, .th, .view, .seg button, .search input, .tool select, .tool input,
+.side select, .side input[type=search], input, select, textarea {
+  background-color: var(--card2) !important;
+}
+.kpis .kpi { background: transparent !important; }
+input, select, textarea { color: var(--ink) !important; border-color: var(--line) !important; }
+input::placeholder, textarea::placeholder { color: var(--muted2) !important; }
+input:focus, select:focus, textarea:focus { box-shadow: 0 0 0 1px var(--acc) inset, 0 0 0 4px rgba(108, 140, 255, .15) !important; }
+option { background: #141622; color: #eef1f6; }
+
+/* кнопки */
+.btn {
+  background: linear-gradient(135deg, #6c8cff, #8b5cf6) !important;
+  color: #fff !important;
+  border: 1px solid rgba(255, 255, 255, .14) !important;
+  box-shadow: 0 6px 18px rgba(108, 140, 255, .28);
+  transition: transform .15s, box-shadow .2s, filter .2s;
+}
+.btn:hover { transform: translateY(-1px); box-shadow: 0 10px 24px rgba(108, 140, 255, .38); filter: brightness(1.05); }
+.btn:active { transform: none; }
+.btn.pos { background: linear-gradient(135deg, #22c55e, #14b8a6) !important; box-shadow: 0 6px 18px rgba(34, 197, 94, .25); }
+.btn.sec { background: var(--acc-soft) !important; color: var(--acc-ink) !important; box-shadow: none; }
+.btn.ghost { background: transparent !important; color: var(--acc-ink) !important; border-color: transparent !important; box-shadow: none; }
+.btn.ghost:hover { background: var(--acc-soft) !important; }
+.btn.neg { background: rgba(244, 63, 94, .14) !important; color: #fecdd3 !important; border-color: rgba(244, 63, 94, .4) !important; box-shadow: none; }
+.seg button.on, .view button.on { background: linear-gradient(135deg, #6c8cff, #8b5cf6) !important; color: #fff !important; }
+
+/* таблицы: шапка остаётся читаемой при прокрутке */
+th { background: rgba(16, 18, 28, .92) !important; }
+tr:hover td { background: rgba(255, 255, 255, .04) !important; }
+tfoot td { background: var(--card2) !important; }
+
+/* окна поверх страницы — плотнее, чтобы текст читался */
+.sheet { background: rgba(3, 4, 8, .6) !important; -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+.sheet .panel { background: rgba(20, 22, 34, .92) !important; }
+.toast { background: rgba(20, 22, 34, .92) !important; border: 1px solid var(--line); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); }
+
+/* цвета, которые на страницах заданы жёстко под светлую тему */
+.tag.chart { color: var(--gold) !important; }
+.tag.young, .pill.published, .pill.done, .ok { color: var(--pos) !important; }
+.prices .sum { color: var(--ink) !important; }
+.prices .main { border-color: var(--acc) !important; box-shadow: 0 0 0 1px var(--acc) inset, var(--shadow) !important; }
+.rest-h { border-top-color: var(--line) !important; }
+.rest-h span { color: var(--muted) !important; }
+.extbar { background: linear-gradient(90deg, rgba(108, 140, 255, .85), rgba(139, 92, 246, .85)) !important; }
+.extbar a.go { color: #4f46e5 !important; }
+.trialbar { background: var(--acc-soft) !important; }
