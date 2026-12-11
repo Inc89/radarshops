@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
 <title>Админка — Радар шопсов</title>
 <style>
   :root{--bg:#0a0a0a;--card:#19191a;--card2:#232324;--ink:#e1e3e6;--muted:#818c99;--line:#363738;--acc:#3f8ae0;--pos:#4bb34b;--neg:#e64646}
@@ -28,16 +29,29 @@
   .list{display:grid;gap:8px;max-height:360px;overflow-y:auto}
   .item{display:flex;align-items:center;justify-content:space-between;background:var(--card2);padding:8px 12px;border-radius:8px}
   .msg{margin-top:10px;font-size:13px;color:var(--muted)}
+  body.locked > *:not(.top):not(#login-screen){display:none!important}
+  body:not(.locked) #login-screen,body.locked .top .nav-in{display:none!important}
+  #login-screen{max-width:420px;margin:60px auto;padding:0 16px}
 </style>
 </head>
-<body>
+<body class="locked">
 <header class="top">
   <b>Админка — Радар шопсов</b>
-  <div style="display:flex;gap:16px">
+  <div class="nav-in" style="display:flex;gap:16px">
+    <a href="#" onclick="adminLogout();return false">Выйти</a>
     <a href="/app/">Открыть дашборд</a>
     <a href="https://github.com/Inc89/radarshops/actions" target="_blank">GitHub Actions (Парсер)</a>
   </div>
 </header>
+<div id="login-screen"><div class="card">
+  <h2>Вход для администратора</h2>
+  <div style="color:var(--muted);font-size:13px;margin-bottom:12px">Пароль — значение <code>ADMIN_TOKEN</code> из Vercel → radarshops-live → Settings → Environment Variables. После входа браузер запомнит его на год.</div>
+  <form onsubmit="adminLogin();return false">
+    <div class="row"><input id="admin-token" type="password" autocomplete="current-password" placeholder="Пароль администратора" required></div>
+    <button class="btn" type="submit" style="width:100%">Войти</button>
+  </form>
+  <div class="msg" id="login-msg"></div>
+</div></div>
 <div class="wrap">
   <section class="card">
     <h2>Состояние базы</h2>
@@ -68,14 +82,6 @@
     Endpoints: <code>GET https://radarshops-live.vercel.app/api/v1/stats | shops | groups | csv | meta</code><br>
     Заголовок: <code>X-API-Key: &lt;ваш_ключ&gt;</code> (или <code>Authorization: Bearer &lt;ваш_ключ&gt;</code>)
   </div>
-  <div id="login-box" style="display:none;margin-bottom:12px;padding:12px;border-radius:8px;border:1px solid var(--border);background:var(--bg)">
-    <div style="margin-bottom:8px">Войдите один раз паролем администратора. Браузер запомнит вход на год, больше вводить ничего не придётся.</div>
-    <div style="color:var(--muted);font-size:12px;margin-bottom:8px">Пароль — значение <code>ADMIN_TOKEN</code> из Vercel → radarshops-live → Settings → Environment Variables.</div>
-    <div class="row">
-      <input id="admin-token" type="password" autocomplete="current-password" placeholder="Пароль администратора" onkeydown="if(event.key==='Enter')adminLogin()" style="flex:1;padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text)">
-      <button class="btn" onclick="adminLogin()">Войти</button>
-    </div>
-  </div>
   <div id="keys-msg" style="color:var(--muted);font-size:13px;margin-bottom:8px"></div>
   <div id="new-key-box" style="display:none;margin-bottom:12px;padding:12px;border-radius:8px;border:2px solid var(--acc, #4a8);background:var(--bg)"></div>
   <div class="row" style="margin-bottom:12px">
@@ -83,7 +89,6 @@
     <button class="btn" onclick="createKey()">Создать API-ключ</button>
     <button class="btn pos" onclick="createKey('Шопс завод')">Создать ключ для приложения «Шопс завод»</button>
   </div>
-  <div style="text-align:right;margin-bottom:6px"><a href="#" onclick="adminLogout();return false" style="color:var(--muted);font-size:12px">Выйти из админки</a></div>
   <div id="keys-list"></div>
 </div>
 <div class="card">
@@ -179,7 +184,7 @@ function esc(v) {
 }
 function fmtDate(v) { return v ? new Date(v).toLocaleString('ru-RU') : '—'; }
 function keysMsg(t) { document.getElementById('keys-msg').textContent = t || ''; }
-function showLogin(on) { document.getElementById('login-box').style.display = on ? 'block' : 'none'; }
+function showLogin(on) { document.body.classList.toggle('locked', !!on); if (on) setTimeout(() => document.getElementById('admin-token').focus(), 0); }
 async function sendLogin(password) {
   const r = await fetch('/api/admin/keys?action=login', { method:'POST', credentials:'same-origin', headers:{'Content-Type':'application/json'}, body:JSON.stringify({password}) });
   const d = await r.json().catch(() => ({}));
@@ -189,14 +194,12 @@ async function adminLogin() {
   const el = document.getElementById('admin-token');
   const err = await sendLogin(el.value.trim());
   el.value = '';
-  if (err) { keysMsg(err); return; }
-  keysMsg('Вход выполнен, браузер запомнил его на год');
-  loadKeys();
+  document.getElementById('login-msg').textContent = err || '';
+  if (!err) start();
 }
 async function adminLogout() {
   await fetch('/api/admin/keys?action=logout', { method:'POST', credentials:'same-origin' });
-  document.getElementById('keys-list').innerHTML = '';
-  showLogin(true);
+  location.reload();
 }
 // Ссылка /admin/#admin_token=... и токен, сохранённый раньше в браузере, превращаются во вход по cookie.
 async function migrateToken() {
@@ -260,8 +263,14 @@ function copyDocs() {
   navigator.clipboard.writeText(document.getElementById('api-docs').textContent);
   document.getElementById('status-msg').textContent = 'Документация скопирована в буфер обмена';
 }
-load();
-migrateToken().then(loadKeys);
+// Сначала проверяем вход; данные админки грузим только после него.
+async function start() {
+  const ok = await keysApi('/api/admin/keys');
+  if (!ok) return;
+  load();
+  loadKeys();
+}
+migrateToken().then(start);
 </script>
 </body>
 </html>
