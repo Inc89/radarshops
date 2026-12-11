@@ -68,16 +68,22 @@
     Endpoints: <code>GET https://radarshops-live.vercel.app/api/v1/stats | shops | groups | csv | meta</code><br>
     Заголовок: <code>X-API-Key: &lt;ваш_ключ&gt;</code> (или <code>Authorization: Bearer &lt;ваш_ключ&gt;</code>)
   </div>
-  <div class="row" style="margin-bottom:12px">
-    <input id="admin-token" type="password" autocomplete="off" placeholder="Админ-токен (ADMIN_TOKEN)" style="flex:1;padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text)">
-    <button class="btn" onclick="saveToken()">Сохранить токен</button>
+  <div id="login-box" style="display:none;margin-bottom:12px;padding:12px;border-radius:8px;border:1px solid var(--border);background:var(--bg)">
+    <div style="margin-bottom:8px">Войдите один раз паролем администратора. Браузер запомнит вход на год, больше вводить ничего не придётся.</div>
+    <div style="color:var(--muted);font-size:12px;margin-bottom:8px">Пароль — значение <code>ADMIN_TOKEN</code> из Vercel → radarshops-live → Settings → Environment Variables.</div>
+    <div class="row">
+      <input id="admin-token" type="password" autocomplete="current-password" placeholder="Пароль администратора" onkeydown="if(event.key==='Enter')adminLogin()" style="flex:1;padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text)">
+      <button class="btn" onclick="adminLogin()">Войти</button>
+    </div>
   </div>
   <div id="keys-msg" style="color:var(--muted);font-size:13px;margin-bottom:8px"></div>
   <div id="new-key-box" style="display:none;margin-bottom:12px;padding:12px;border-radius:8px;border:2px solid var(--acc, #4a8);background:var(--bg)"></div>
   <div class="row" style="margin-bottom:12px">
     <input id="new-key-name" placeholder="Название интеграции (например, Мой бот)" style="flex:1;padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text)">
     <button class="btn" onclick="createKey()">Создать API-ключ</button>
+    <button class="btn pos" onclick="createKey('Шопс завод')">Создать ключ для приложения «Шопс завод»</button>
   </div>
+  <div style="text-align:right;margin-bottom:6px"><a href="#" onclick="adminLogout();return false" style="color:var(--muted);font-size:12px">Выйти из админки</a></div>
   <div id="keys-list"></div>
 </div>
 <div class="card">
@@ -172,32 +178,40 @@ function esc(v) {
   return String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
 function fmtDate(v) { return v ? new Date(v).toLocaleString('ru-RU') : '—'; }
-// Ссылка вида /admin/#admin_token=... один раз сохраняет токен в браузере.
-// Часть после # не уходит на сервер и сразу убирается из адресной строки.
-(function () {
-  const m = location.hash.match(/admin_token=([^&]+)/);
-  if (!m) return;
-  try { localStorage.setItem('rs_admin_token', decodeURIComponent(m[1])); } catch (e) {}
-  history.replaceState(null, '', location.pathname + location.search);
-})();
-function adminHeaders(extra) {
-  return Object.assign({ 'X-Admin-Token': localStorage.getItem('rs_admin_token') || '' }, extra || {});
-}
 function keysMsg(t) { document.getElementById('keys-msg').textContent = t || ''; }
-function saveToken() {
+function showLogin(on) { document.getElementById('login-box').style.display = on ? 'block' : 'none'; }
+async function sendLogin(password) {
+  const r = await fetch('/api/admin/keys?action=login', { method:'POST', credentials:'same-origin', headers:{'Content-Type':'application/json'}, body:JSON.stringify({password}) });
+  const d = await r.json().catch(() => ({}));
+  return r.ok ? null : (d.error || ('Ошибка ' + r.status));
+}
+async function adminLogin() {
   const el = document.getElementById('admin-token');
-  localStorage.setItem('rs_admin_token', el.value.trim());
+  const err = await sendLogin(el.value.trim());
   el.value = '';
-  keysMsg('Токен сохранён');
+  if (err) { keysMsg(err); return; }
+  keysMsg('Вход выполнен, браузер запомнил его на год');
   loadKeys();
 }
+async function adminLogout() {
+  await fetch('/api/admin/keys?action=logout', { method:'POST', credentials:'same-origin' });
+  document.getElementById('keys-list').innerHTML = '';
+  showLogin(true);
+}
+// Ссылка /admin/#admin_token=... и токен, сохранённый раньше в браузере, превращаются во вход по cookie.
+async function migrateToken() {
+  let t = '';
+  const m = location.hash.match(/admin_token=([^&]+)/);
+  if (m) { t = decodeURIComponent(m[1]); history.replaceState(null, '', location.pathname + location.search); }
+  try { t = t || localStorage.getItem('rs_admin_token') || ''; localStorage.removeItem('rs_admin_token'); } catch (e) {}
+  if (t) await sendLogin(t);
+}
 async function keysApi(url, opts) {
-  const r = await fetch(url, Object.assign({}, opts, { headers: adminHeaders(opts && opts.headers) }));
+  const r = await fetch(url, Object.assign({ credentials:'same-origin' }, opts));
   const data = await r.json().catch(() => ({}));
-  if (!r.ok) {
-    keysMsg((data && data.error) || ('Ошибка ' + r.status));
-    return null;
-  }
+  if (r.status === 401 && data.need_login) { showLogin(true); keysMsg(''); return null; }
+  if (!r.ok) { keysMsg((data && data.error) || ('Ошибка ' + r.status)); return null; }
+  showLogin(false);
   keysMsg('');
   return data;
 }
@@ -218,8 +232,8 @@ async function loadKeys() {
     </div>
   `).join('');
 }
-async function createKey() {
-  const name = document.getElementById('new-key-name').value.trim() || 'Внешний софт';
+async function createKey(preset) {
+  const name = preset || document.getElementById('new-key-name').value.trim() || 'Внешний софт';
   const res = await keysApi('/api/admin/keys', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({name}) });
   if (!res) return;
   document.getElementById('new-key-name').value = '';
@@ -229,7 +243,7 @@ async function createKey() {
     <div style="margin-bottom:6px"><strong>${esc(res.item.name)}</strong> — новый ключ:</div>
     <code id="new-key-val" style="user-select:all;word-break:break-all;font-size:14px">${esc(res.item.api_key)}</code>
     <div style="margin-top:8px"><button class="btn" onclick="copyKey()">Копировать</button></div>
-    <div style="color:var(--muted);font-size:12px;margin-top:8px">Сохраните ключ сейчас, позже он будет показан только частично</div>
+    <div style="color:var(--muted);font-size:12px;margin-top:8px">Скопируйте ключ и вставьте в приложении: Настройки → «Радар шопсов (API)» → «Проверить». Полностью ключ показывается только сейчас.</div>
   `;
   loadKeys();
 }
@@ -247,7 +261,7 @@ function copyDocs() {
   document.getElementById('status-msg').textContent = 'Документация скопирована в буфер обмена';
 }
 load();
-loadKeys();
+migrateToken().then(loadKeys);
 </script>
 </body>
 </html>

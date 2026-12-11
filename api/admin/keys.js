@@ -1,8 +1,35 @@
 const crypto = require('crypto');
-const { send, sb, requireAdmin } = require('../../lib/api');
+const { send, sb, cors, requireAdmin, sameSecret, setAdminSession, clearAdminSession } = require('../../lib/api');
+
+function readBody(req) {
+  let body = req.body;
+  if (typeof body === 'string') {
+    try { body = JSON.parse(body); } catch { body = {}; }
+  }
+  return body || {};
+}
 
 module.exports = async (req, res) => {
   try {
+    const action = new URL(req.url, 'http://localhost').searchParams.get('action') || '';
+
+    // Вход: пароль = ADMIN_TOKEN, в ответ долгоживущая HttpOnly cookie.
+    if (action === 'login' && req.method === 'POST') {
+      cors(res);
+      const expected = process.env.ADMIN_TOKEN || '';
+      if (!expected) return send(res, 503, { ok: false, error: 'ADMIN_TOKEN не задан в Vercel' });
+      const password = String(readBody(req).password || '').trim();
+      if (!password || !sameSecret(password, expected)) {
+        return send(res, 401, { ok: false, need_login: true, error: 'Неверный пароль' });
+      }
+      setAdminSession(res, expected);
+      return send(res, 200, { ok: true });
+    }
+    if (action === 'logout' && req.method === 'POST') {
+      clearAdminSession(res);
+      return send(res, 200, { ok: true });
+    }
+
     if (!requireAdmin(req, res)) return;
 
     if (req.method === 'GET') {
