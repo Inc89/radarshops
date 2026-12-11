@@ -152,8 +152,10 @@ async function runOnce() {
     }
   }
 
-  await syncShopsChart(groupsSet, chartMap);
-  await discoverGroups(groupsSet);
+  if (process.env.SYNC_CHART === '1' || IS_LOOP) {
+    await syncShopsChart(groupsSet, chartMap);
+    await discoverGroups(groupsSet);
+  }
   const allGroups = [...groupsSet].sort((a, b) => {
     const aChart = chartMap.has(a) ? 1 : 0;
     const bChart = chartMap.has(b) ? 1 : 0;

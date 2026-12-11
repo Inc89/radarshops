@@ -38,6 +38,7 @@ jobs:
           VK_TOKEN: ${{ secrets.VK_TOKEN }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
+          SYNC_CHART: ${{ (github.event.schedule == '0 3 1 * *' || inputs.fetch_chart == true) && '1' || '0' }}
         run: node collector.js
 
       - name: Commit updated data
