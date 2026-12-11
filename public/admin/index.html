@@ -172,6 +172,14 @@ function esc(v) {
   return String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
 function fmtDate(v) { return v ? new Date(v).toLocaleString('ru-RU') : '—'; }
+// Ссылка вида /admin/#admin_token=... один раз сохраняет токен в браузере.
+// Часть после # не уходит на сервер и сразу убирается из адресной строки.
+(function () {
+  const m = location.hash.match(/admin_token=([^&]+)/);
+  if (!m) return;
+  try { localStorage.setItem('rs_admin_token', decodeURIComponent(m[1])); } catch (e) {}
+  history.replaceState(null, '', location.pathname + location.search);
+})();
 function adminHeaders(extra) {
   return Object.assign({ 'X-Admin-Token': localStorage.getItem('rs_admin_token') || '' }, extra || {});
 }
