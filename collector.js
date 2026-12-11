@@ -1,4 +1,4 @@
-﻿const fs = require('fs');
+const fs = require('fs');
 const path = require('path');
 const sb = require('./lib/supabase');
 
@@ -9,7 +9,7 @@ const SHOPS_PATH = path.join(__dirname, 'data', 'shops.json');
 const IS_LOOP = process.argv.includes('--loop');
 
 if (!VK_TOKEN) {
-  console.error('РћС€РёР±РєР°: РЅРµ Р·Р°РґР°РЅ VK_TOKEN.');
+  console.error('Ошибка: не задан VK_TOKEN.');
   process.exit(1);
 }
 
@@ -86,7 +86,7 @@ async function discoverGroups(groupsSet) {
         await sleep(450);
         if (!start_from) break;
       } catch (e) {
-        console.error(`РџРѕРёСЃРє ${q}:`, e.message);
+        console.error(`Поиск ${q}:`, e.message);
         break;
       }
     }
@@ -104,7 +104,7 @@ async function fetchChartFromAdBlogger() {
       if (name) entries.push({ name, pos: pos++ });
     }
   } catch (e) {
-    console.error('РћС€РёР±РєР° Р·Р°РіСЂСѓР·РєРё РЁРѕРїСЃ Р§Р°СЂС‚Р°:', e.message);
+    console.error('Ошибка загрузки Шопс Чарта:', e.message);
   }
   return entries;
 }
@@ -116,7 +116,7 @@ async function syncShopsChart(groupsSet, chartMap) {
     const local = JSON.parse(fs.readFileSync(chartPath, 'utf8'));
     for (const item of local) entries.push(typeof item === 'string' ? { name: item, pos: 1 } : item);
   }
-  console.log(`РќР°Р№РґРµРЅРѕ РІ РЁРѕРїСЃ Р§Р°СЂС‚Рµ: ${entries.length}`);
+  console.log(`Найдено в Шопс Чарте: ${entries.length}`);
   for (const entry of entries) {
     const name = entry.name;
     const pos = entry.pos || 1;
@@ -132,7 +132,7 @@ async function syncShopsChart(groupsSet, chartMap) {
         chartMap.set(gid, { chart: pos, chart_stage: '01.11-31.12.26' });
       }
     } catch (e) {
-      console.error(`РџРѕРёСЃРє С‡Р°СЂС‚Р° "${name}":`, e.message);
+      console.error(`Поиск чарта "${name}":`, e.message);
     }
   }
 }
@@ -173,7 +173,7 @@ async function runOnce() {
   const now = Math.floor(Date.now() / 1000);
   const startTime = Date.now();
   const MAX_RUN_MS = Number(process.env.MAX_RUN_MS || 45 * 60 * 1000);
-  console.log(`[${new Date().toLocaleTimeString('ru-RU')}] Р“СЂСѓРїРї РґР»СЏ РѕР±С…РѕРґР°: ${allGroups.length}`);
+  console.log(`[${new Date().toLocaleTimeString('ru-RU')}] Групп для обхода: ${allGroups.length}`);
 
   const updatedGroups = [];
   const updatedShops = [];
@@ -252,8 +252,8 @@ async function runOnce() {
           viral,
           age_h: Number(age_h.toFixed(1)),
           date: post.date,
-          title: prev?.title || firstLine || `РўРѕРІР°СЂ Ozon #${ozon.sku}`,
-          typ: prev?.typ || 'РўРѕРІР°СЂ Ozon',
+          title: prev?.title || firstLine || `Товар Ozon #${ozon.sku}`,
+          typ: prev?.typ || 'Товар Ozon',
           head: firstLine,
           price: prev?.price || 0,
           old_price: prev?.old_price || 0,
@@ -279,7 +279,7 @@ async function runOnce() {
         await sb.upsertShops(updatedShops.splice(0));
       }
     } catch (err) {
-      console.error(`РћС€РёР±РєР° РїРѕ РіСЂСѓРїРїРµ ${groupId}:`, err.message);
+      console.error(`Ошибка по группе ${groupId}:`, err.message);
       await sleep(500);
     }
   }
@@ -287,11 +287,11 @@ async function runOnce() {
   if (sb.isConfigured()) {
     await sb.upsertGroups(updatedGroups);
     await sb.upsertShops(updatedShops);
-    console.log(`Р“РѕС‚РѕРІРѕ! Р’ Supabase СЃРѕС…СЂР°РЅРµРЅРѕ/РѕР±РЅРѕРІР»РµРЅРѕ С€РѕРїСЃРѕРІ: ${byUrl.size}`);
+    console.log(`Готово! В Supabase сохранено/обновлено шопсов: ${byUrl.size}`);
   } else {
     const result = [...byUrl.values()].sort((a, b) => b.pot - a.pot);
     fs.writeFileSync(SHOPS_PATH, JSON.stringify(result, null, 2), 'utf8');
-    console.log(`Р“РѕС‚РѕРІРѕ! РЎРѕС…СЂР°РЅРµРЅРѕ С€РѕРїСЃРѕРІ РІ JSON: ${result.length}`);
+    console.log(`Готово! Сохранено шопсов в JSON: ${result.length}`);
   }
 }
 
@@ -300,10 +300,10 @@ async function main() {
     try {
       await runOnce();
     } catch (e) {
-      console.error('РћС€РёР±РєР° С†РёРєР»Р°:', e.message);
+      console.error('Ошибка цикла:', e.message);
     }
     if (IS_LOOP) {
-      console.log('РџР°СѓР·Р° 60 СЃРµРє РїРµСЂРµРґ СЃР»РµРґСѓСЋС‰РёРј С†РёРєР»РѕРј...');
+      console.log('Пауза 60 сек перед следующим циклом...');
       await sleep(60000);
     }
   } while (IS_LOOP);
