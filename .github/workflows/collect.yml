@@ -7,7 +7,12 @@ on:
   workflow_dispatch:
     inputs:
       fetch_chart:
-        description: 'Проверить новые этапы Шопс Чарта'
+        description: 'Проверить новые этапы Шопс Чарта (сайт + Playwright)'
+        required: false
+        default: false
+        type: boolean
+      sync_chart:
+        description: 'Найти группы в ВК по сохранённому chart_names.json'
         required: false
         default: false
         type: boolean
@@ -43,7 +48,7 @@ jobs:
           VK_TOKEN: ${{ secrets.VK_TOKEN }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
-          SYNC_CHART: ${{ (github.event.schedule == '0 3 1 * *' || inputs.fetch_chart == true) && '1' || '0' }}
+          SYNC_CHART: ${{ (github.event.schedule == '0 3 1 * *' || inputs.fetch_chart == true || inputs.sync_chart == true) && '1' || '0' }}
           MAX_RUN_MS: ${{ inputs.max_run_ms || '2700000' }}
         run: node collector.js
 

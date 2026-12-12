@@ -109,7 +109,7 @@ async function fetchChartFromAdBlogger() {
   return entries;
 }
 
-async function syncShopsChart(groupsSet, chartMap) {
+async function syncShopsChart(groupsSet, chartMap, dbNameMap) {
   const entries = await fetchChartFromAdBlogger();
   const chartPath = path.join(__dirname, 'data', 'chart_names.json');
   if (fs.existsSync(chartPath)) {
@@ -117,10 +117,22 @@ async function syncShopsChart(groupsSet, chartMap) {
     for (const item of local) entries.push(typeof item === 'string' ? { name: item, pos: 1 } : item);
   }
   console.log(`Найдено в Шопс Чарте: ${entries.length}`);
+  const toSave = [];
+  let checked = 0;
   for (const entry of entries) {
+    checked++;
     const name = entry.name;
     const pos = entry.pos || 1;
     if (!name) continue;
+    const known = dbNameMap.get(name.toLowerCase());
+    if (known) {
+      groupsSet.add(known.id);
+      chartMap.set(known.id, { chart: pos, chart_stage: '01.11-31.12.26' });
+      if (!known.chart) {
+        toSave.push({ id: known.id, name: known.name, members: known.members || 0, chart: pos, chart_stage: '01.11-31.12.26', updated_at: known.updated_at || 0 });
+      }
+      continue;
+    }
     try {
       const res = await vk('groups.search', { q: name, count: 3 });
       await sleep(450);
@@ -130,10 +142,18 @@ async function syncShopsChart(groupsSet, chartMap) {
         const gid = String(exact.id);
         groupsSet.add(gid);
         chartMap.set(gid, { chart: pos, chart_stage: '01.11-31.12.26' });
+        toSave.push({ id: gid, name: exact.name || name, members: exact.members_count || 0, chart: pos, chart_stage: '01.11-31.12.26', updated_at: 0 });
+      }
+      if (checked % 250 === 0) console.log(`Поиск чарта: ${checked}/${entries.length} (найдено для сохранения: ${toSave.length})`);
+      if (sb.isConfigured() && toSave.length >= 100) {
+        await sb.upsertGroups(toSave.splice(0));
       }
     } catch (e) {
       console.error(`Поиск чарта "${name}":`, e.message);
     }
+  }
+  if (sb.isConfigured() && toSave.length) {
+    await sb.upsertGroups(toSave);
   }
 }
 
@@ -142,6 +162,7 @@ async function runOnce() {
   const groupsSet = new Set(groupsArr.map(String));
   const chartMap = new Map();
   const updatedAtMap = new Map();
+  const dbNameMap = new Map();
 
   if (sb.isConfigured()) {
     const dbGroups = await sb.getGroups();
@@ -149,11 +170,12 @@ async function runOnce() {
       groupsSet.add(String(g.id));
       if (g.chart > 0) chartMap.set(String(g.id), { chart: g.chart, chart_stage: g.chart_stage || '' });
       updatedAtMap.set(String(g.id), g.updated_at || 0);
+      if (g.name) dbNameMap.set(g.name.toLowerCase(), g);
     }
   }
 
   if (process.env.SYNC_CHART === '1' || IS_LOOP) {
-    await syncShopsChart(groupsSet, chartMap);
+    await syncShopsChart(groupsSet, chartMap, dbNameMap);
     await discoverGroups(groupsSet);
   }
   const allGroups = [...groupsSet].sort((a, b) => {
@@ -289,7 +311,7 @@ async function runOnce() {
         console.log(`[${new Date().toLocaleTimeString('ru-RU')}] Прогресс: ${processed}/${allGroups.length} групп | Найдено шопсов: ${foundShops} | В очереди на запись: ${updatedShops.length}`);
       }
 
-      if (sb.isConfigured() && updatedShops.length >= 50) {
+      if (sb.isConfigured() && (updatedShops.length >= 50 || processed % 50 === 0)) {
         await sb.upsertGroups(updatedGroups.splice(0));
         await sb.upsertShops(updatedShops.splice(0));
         console.log(`Сохранена партия в Supabase (всего шопсов в базе: ${byUrl.size})`);
