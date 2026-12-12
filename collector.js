@@ -176,8 +176,8 @@ async function runOnce() {
 
   if (process.env.SYNC_CHART === '1' || IS_LOOP) {
     await syncShopsChart(groupsSet, chartMap, dbNameMap);
-    await discoverGroups(groupsSet);
   }
+  await discoverGroups(groupsSet);
   const allGroups = [...groupsSet].sort((a, b) => {
     const aChart = chartMap.has(a) ? 1 : 0;
     const bChart = chartMap.has(b) ? 1 : 0;
