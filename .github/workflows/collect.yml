@@ -17,9 +17,9 @@ on:
         default: false
         type: boolean
       max_run_ms:
-        description: 'Лимит времени сбора (мс), например 18000000 для 5 часов'
+        description: 'Лимит времени сбора (мс), например 6300000 для 1ч 45м'
         required: false
-        default: '2700000'
+        default: '6300000'
         type: string
 
 permissions:
@@ -49,7 +49,7 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
           SYNC_CHART: ${{ (github.event.schedule == '0 3 1 * *' || inputs.fetch_chart == true || inputs.sync_chart == true) && '1' || '0' }}
-          MAX_RUN_MS: ${{ inputs.max_run_ms || '2700000' }}
+          MAX_RUN_MS: ${{ inputs.max_run_ms || '6300000' }}
         run: node collector.js
 
       - name: Commit updated data

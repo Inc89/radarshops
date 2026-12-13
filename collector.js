@@ -70,16 +70,21 @@ function calcPot({ sn, boost, viral, age_h, n_auth = 1, rating = 0 }) {
 
 async function discoverGroups(groupsSet) {
   const queries = ['ozon.ru/t/', 'ozon.ru/product', 'ozon.ru'];
+  const newlyFound = [];
   for (const q of queries) {
     let start_from = '';
-    for (let page = 0; page < 3; page++) {
+    for (let page = 0; page < 10; page++) {
       try {
-        const params = { q, count: 100 };
+        const params = { q, count: 200 };
         if (start_from) params.start_from = start_from;
         const res = await vk('newsfeed.search', params);
         for (const item of res.items || []) {
           if (item.owner_id && item.owner_id < 0) {
-            groupsSet.add(String(Math.abs(item.owner_id)));
+            const gid = String(Math.abs(item.owner_id));
+            if (!groupsSet.has(gid)) {
+              groupsSet.add(gid);
+              newlyFound.push(gid);
+            }
           }
         }
         start_from = res.next_from || '';
@@ -91,6 +96,30 @@ async function discoverGroups(groupsSet) {
       }
     }
   }
+  console.log(`discoverGroups: найдено новых групп = ${newlyFound.length}`);
+  return newlyFound;
+}
+
+async function fetchGroupsMeta(ids) {
+  const meta = new Map();
+  for (let i = 0; i < ids.length; i += 500) {
+    const chunk = ids.slice(i, i + 500);
+    try {
+      const res = await vk('groups.getById', {
+        group_ids: chunk.join(','),
+        fields: 'members_count',
+      });
+      const list = res.groups || (Array.isArray(res) ? res : []);
+      for (const g of list) {
+        if (g && g.id) meta.set(String(g.id), g);
+      }
+      await sleep(450);
+    } catch (e) {
+      console.error(`Ошибка пакетного groups.getById (${i}..${i + chunk.length}):`, e.message);
+      await sleep(500);
+    }
+  }
+  return meta;
 }
 
 async function fetchChartFromAdBlogger() {
@@ -177,14 +206,33 @@ async function runOnce() {
   if (process.env.SYNC_CHART === '1' || IS_LOOP) {
     await syncShopsChart(groupsSet, chartMap, dbNameMap);
   }
-  await discoverGroups(groupsSet);
+  const newGroupIds = await discoverGroups(groupsSet);
   const allGroups = [...groupsSet].sort((a, b) => {
+    const aUpd = updatedAtMap.get(a) || 0;
+    const bUpd = updatedAtMap.get(b) || 0;
+    if (aUpd !== bUpd) return aUpd - bUpd;
     const aChart = chartMap.has(a) ? 1 : 0;
     const bChart = chartMap.has(b) ? 1 : 0;
-    if (aChart !== bChart) return bChart - aChart;
-    return (updatedAtMap.get(a) || 0) - (updatedAtMap.get(b) || 0);
+    return bChart - aChart;
   });
   fs.writeFileSync(GROUPS_PATH, JSON.stringify(allGroups, null, 2), 'utf8');
+
+  const groupMetaMap = await fetchGroupsMeta(allGroups);
+  if (sb.isConfigured() && newGroupIds.length) {
+    const newRows = newGroupIds
+      .map((gid) => {
+        const g = groupMetaMap.get(gid);
+        const ch = chartMap.get(gid) || { chart: 0, chart_stage: '' };
+        return g
+          ? { id: gid, name: g.name || '', members: g.members_count || 0, chart: ch.chart, chart_stage: ch.chart_stage, updated_at: 0 }
+          : null;
+      })
+      .filter(Boolean);
+    if (newRows.length) {
+      await sb.upsertGroups(newRows);
+      console.log(`Сохранено новых найденных групп в Supabase: ${newRows.length}`);
+    }
+  }
 
   let byUrl = new Map();
   if (sb.isConfigured()) {
@@ -196,7 +244,7 @@ async function runOnce() {
 
   const now = Math.floor(Date.now() / 1000);
   const startTime = Date.now();
-  const MAX_RUN_MS = Number(process.env.MAX_RUN_MS || 45 * 60 * 1000);
+  const MAX_RUN_MS = Number(process.env.MAX_RUN_MS || 105 * 60 * 1000);
   console.log(`[${new Date().toLocaleTimeString('ru-RU')}] Групп для обхода: ${allGroups.length}`);
 
   const updatedGroups = [];
@@ -207,16 +255,11 @@ async function runOnce() {
   for (const groupId of allGroups) {
     processed++;
     if (!IS_LOOP && Date.now() - startTime > MAX_RUN_MS) {
-      console.log('Достигнут лимит времени запуска (45 мин), сохраняем прогресс и завершаем цикл.');
+      console.log(`Достигнут лимит времени запуска (${Math.round(MAX_RUN_MS / 60000)} мин), сохраняем прогресс и завершаем цикл.`);
       break;
     }
     try {
-      const gInfoRes = await vk('groups.getById', {
-        group_id: groupId,
-        fields: 'members_count',
-      });
-      await sleep(450);
-      const g = gInfoRes.groups ? gInfoRes.groups[0] : gInfoRes[0];
+      const g = groupMetaMap.get(String(groupId));
       if (!g) continue;
 
       const ch = chartMap.get(String(g.id)) || { chart: 0, chart_stage: '' };
