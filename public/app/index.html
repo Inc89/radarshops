@@ -237,8 +237,9 @@ const ages=h=>h<1?Math.max(1,Math.round(h*60))+' мин':h<48?Math.round(h)+' ч
 const plural=(n,a,b,c)=>{n=Math.abs(n)%100;const m=n%10;return n>10&&n<20?c:m>1&&m<5?b:m===1?a:c};
 const dateStr=t=>new Date(t*1000).toLocaleDateString('ru-RU',{day:'numeric',month:'long'});
 function toast(t,ms=3500){const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(e._t);e._t=setTimeout(()=>e.style.display='none',ms)}
-async function api(path,body){
+async function api(path,body,signal){
   const o=body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),credentials:'same-origin'}:{credentials:'same-origin'};
+  if(signal)o.signal=signal;
   const r=await fetch(path,o);let j={};try{j=await r.json()}catch(e){}
   return {status:r.status,data:j}}
 
@@ -260,7 +261,7 @@ let F=Object.assign({},DEF);
 let rows=[],authors={},page=1,total=0,loading=false;
 /* «остальные»: если галочки дали мало шопсов, ниже идут прочие с теми же возрастом/подписчиками/поиском */
 let rest=[],restPage=0,restTotal=0;
-const hasFlags=()=>!!(F.hot||F.viral||F.chart||F.stock_on);
+const hasFlags=()=>!!(F.hot||F.viral||F.chart);
 
 /* состояние фильтров живёт в адресе — ссылку можно сохранить или переслать */
 function readHash(){const h=new URLSearchParams(location.hash.slice(1));
@@ -284,7 +285,7 @@ function renderShell(){
       <div class="grp"><div class="seg" id="f-mem">${MEMS.map(([v,t])=>`<button data-v="${v}">${t}</button>`).join('')}</div></div>
       <div class="sep"></div>
       <div class="grp" style="margin-bottom:10px">
-        <label class="chk" style="margin-bottom:6px"><input type="checkbox" id="f-stock-on"><span>Остаток товара<small>фильтровать в наличии (live MPSTATS)</small></span></label>
+        <label class="chk" style="margin-bottom:6px"><input type="checkbox" id="f-stock-on"><span>Остаток товара</span></label>
         <div style="display:flex;align-items:center;gap:8px;padding-left:24px">
           <span style="color:var(--muted);font-size:13px">от</span>
           <input id="f-min-stock" type="number" min="0" max="10000" step="1" placeholder="1" style="width:90px;padding:6px 8px;border-radius:8px;border:1px solid var(--line);background:var(--card2);color:var(--ink);font-size:13px">
@@ -419,14 +420,19 @@ function table(rows){
     <td class="num">${fmt(x.likes)}</td><td class="num">${fmt(x.comments)}</td><td class="num">${fmt(x.reposts)}</td><td class="num pot">${x.pot}</td></tr>`}).join('')}</tbody></table></div>`}
 
 const liveStocks={};
+let stockCtrl=null;
 async function fetchLiveStocks(list){
   list.forEach(x=>{if(x.sku&&x.stock!==undefined&&liveStocks[x.sku]===undefined)liveStocks[x.sku]=x.stock});
   const skus=[...new Set(list.map(x=>String(x.sku||'')).filter(s=>/^\d+$/.test(s)&&liveStocks[s]===undefined))];
   if(!skus.length)return;
+  if(stockCtrl)try{stockCtrl.abort()}catch(_){}
+  const ctrl=typeof AbortController!=='undefined'?new AbortController():null;
+  stockCtrl=ctrl;
   for(let i=0;i<skus.length;i+=5){
+    if(ctrl&&ctrl.signal.aborted)break;
     const chunk=skus.slice(i,i+5);
     try{
-      const r=await fetch('/auth/api/stocks',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({skus:chunk})});
+      const r=await fetch('/auth/api/stocks',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({skus:chunk}),signal:ctrl?ctrl.signal:undefined});
       if(!r.ok)throw new Error('HTTP '+r.status);
       const d=await r.json();
       const map=d.stocks||{};
@@ -465,14 +471,30 @@ function draw(){
   fetchLiveStocks([...rows,...rest]);
 }
 
+let activeCtrl=null,reqSeq=0;
 async function load(append){
-  if(loading)return;
+  if(append&&loading)return;
   if(append&&rows.length>=total&&hasFlags())return loadRest();
+  if(!append){
+    if(activeCtrl)try{activeCtrl.abort()}catch(_){}
+    if(stockCtrl)try{stockCtrl.abort()}catch(_){}
+    page=1;rest=[];restPage=0;restTotal=0;writeHash();syncUI();$('count').textContent='Загрузка…';
+  }else page++;
+  const seq=++reqSeq;
+  activeCtrl=typeof AbortController!=='undefined'?new AbortController():null;
   loading=true;
-  if(!append){page=1;rest=[];restPage=0;restTotal=0;writeHash();syncUI();$('count').textContent='Загрузка…'}else page++;
   const p=new URLSearchParams({sort:F.sort,age:F.age,mem:F.mem,page});
   ['hot','viral','chart'].forEach(k=>F[k]&&p.set(k,1));if(F.stock_on){p.set('stock_on',1);p.set('min_stock',F.min_stock)}if(F.q)p.set('q',F.q);
-  const r=await api('/auth/api/shops?'+p);
+  let r;
+  try{
+    r=await api('/auth/api/shops?'+p,null,activeCtrl?activeCtrl.signal:undefined);
+  }catch(e){
+    if(seq===reqSeq)loading=false;
+    if(e&&e.name==='AbortError')return;
+    $('count').textContent='Ошибка загрузки, попробуйте ещё раз.';
+    return;
+  }
+  if(seq!==reqSeq)return;
   loading=false;
   if(r.status===401){ME=null;return route()}
   if(r.status===402){ME.plan='expired';return route()}
