@@ -171,6 +171,8 @@ body:not(.locked) #login-screen,body.locked .top .nav-in{display:none!important}
 - since: unix-секунды, только шопсы с last_ts &gt;= since
 - sku: точное совпадение артикула Ozon
 - url: точное совпадение wall-&lt;owner&gt;_&lt;post&gt;
+- stock_on: 1 — включить фильтр по live-остатку (отсекает товары без данных в MPSTATS)
+- min_stock: минимальный остаток шт. (например 50; автоматически включает фильтр stock_on=1)
 - stocks: 1 (по умолчанию при per_page &lt;= 100) — live-остатки Ozon (FBO+FBS, поле stock); 0 — отключить
 Ответ: { ok, total, page, per_page, items: [ все поля шопса + stock ] }
 
