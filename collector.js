@@ -4,8 +4,6 @@ const sb = require('./lib/supabase');
 
 const VK_TOKEN = process.env.VK_TOKEN || '';
 const VK_API_V = '5.199';
-const MPSTATS_MP_AUTH = (process.env.MPSTATS_MP_AUTH || '').trim();
-let mpAuthInvalid = false;
 const GROUPS_PATH = path.join(__dirname, 'data', 'groups.json');
 const SHOPS_PATH = path.join(__dirname, 'data', 'shops.json');
 const IS_LOOP = process.argv.includes('--loop');
@@ -16,93 +14,6 @@ if (!VK_TOKEN) {
 }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-
-async function fetchOzonWarehouses(skus) {
-  const result = new Map();
-  if (!MPSTATS_MP_AUTH || mpAuthInvalid) return result;
-  const numSkus = [...new Set(skus.filter((s) => /^\d+$/.test(String(s))).map((s) => Number(s)))];
-  if (!numSkus.length) return result;
-
-  for (let i = 0; i < numSkus.length; i += 50) {
-    if (mpAuthInvalid) break;
-    const chunk = numSkus.slice(i, i + 50);
-    try {
-      const res = await fetch('https://mp-plugin.mpstats.io/api/v1/oz/warehouses', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Cookie: `mp_auth=${MPSTATS_MP_AUTH}`,
-        },
-        body: JSON.stringify({ skus: chunk }),
-      });
-      if (res.status === 401 || res.status === 403) {
-        mpAuthInvalid = true;
-        console.error(`MPSTATS ${res.status}: кука MPSTATS_MP_AUTH истекла или невалидна — обновите секрет!`);
-        break;
-      }
-      if (!res.ok) {
-        console.error(`MPSTATS warehouses HTTP ${res.status}`);
-        await sleep(500);
-        continue;
-      }
-      const json = await res.json();
-      const data = json?.data || {};
-      for (const [skuKey, entry] of Object.entries(data)) {
-        const stocks = entry?.stocks;
-        if (!stocks) continue;
-        const fbs = Number(stocks.fbs || 0);
-        const fbo = Array.isArray(stocks.fbo) ? stocks.fbo.reduce((sum, item) => sum + Number(item?.count || 0), 0) : 0;
-        result.set(String(skuKey), fbs + fbo);
-      }
-      await sleep(350);
-    } catch (e) {
-      console.error('Ошибка MPSTATS warehouses:', e.message);
-      await sleep(500);
-    }
-  }
-  return result;
-}
-
-async function fillStocksForBatch(shops, now) {
-  if (!MPSTATS_MP_AUTH || mpAuthInvalid || !shops.length) return;
-  const staleBefore = now - 12 * 3600;
-  const needSkus = shops
-    .filter((s) => /^\d+$/.test(String(s.sku || '')) && (s.stock === null || s.stock === undefined || (s.stock_updated_at || 0) < staleBefore))
-    .map((s) => s.sku);
-  if (!needSkus.length) return;
-  const stocksMap = await fetchOzonWarehouses(needSkus);
-  for (const s of shops) {
-    if (stocksMap.has(String(s.sku))) {
-      s.stock = stocksMap.get(String(s.sku));
-      s.stock_updated_at = now;
-    }
-  }
-}
-
-async function enrichExistingStocks(now, deadlineMs) {
-  if (!sb.isConfigured() || !MPSTATS_MP_AUTH || mpAuthInvalid) return;
-  const staleBefore = now - 12 * 3600;
-  const skus = await sb.getNumericSkusNeedingStock(staleBefore, 10000);
-  if (!skus.length) {
-    console.log('Остатки: все числовые SKU в базе уже актуальны.');
-    return;
-  }
-  console.log(`Остатки: найдено ${skus.length} SKU для обновления через MPSTATS...`);
-  let updatedCount = 0;
-  for (let i = 0; i < skus.length; i += 50) {
-    if (mpAuthInvalid || Date.now() > deadlineMs) break;
-    const chunk = skus.slice(i, i + 50);
-    const stocksMap = await fetchOzonWarehouses(chunk);
-    for (const [sku, stock] of stocksMap.entries()) {
-      await sb.updateStockBySku(sku, stock, now);
-      updatedCount++;
-    }
-    if ((i / 50 + 1) % 10 === 0) {
-      console.log(`Остатки прогресс: проверено ${Math.min(i + 50, skus.length)}/${skus.length} SKU | обновлено: ${updatedCount}`);
-    }
-  }
-  console.log(`Остатки завершены: обновлено ${updatedCount} уникальных SKU.`);
-}
 
 async function vk(method, params = {}) {
   const url = new URL(`https://api.vk.com/method/${method}`);
@@ -334,8 +245,6 @@ async function runOnce() {
   const now = Math.floor(Date.now() / 1000);
   const startTime = Date.now();
   const MAX_RUN_MS = Number(process.env.MAX_RUN_MS || 105 * 60 * 1000);
-  const WALL_DEADLINE_MS = startTime + Math.max(10 * 60 * 1000, MAX_RUN_MS - 20 * 60 * 1000);
-  const TOTAL_DEADLINE_MS = startTime + MAX_RUN_MS;
   console.log(`[${new Date().toLocaleTimeString('ru-RU')}] Групп для обхода: ${allGroups.length}`);
 
   const updatedGroups = [];
@@ -345,8 +254,8 @@ async function runOnce() {
   let foundShops = 0;
   for (const groupId of allGroups) {
     processed++;
-    if (!IS_LOOP && Date.now() > WALL_DEADLINE_MS) {
-      console.log(`Достигнут лимит времени обхода стен, сохраняем прогресс и переходим к остаткам.`);
+    if (!IS_LOOP && Date.now() - startTime > MAX_RUN_MS) {
+      console.log(`Достигнут лимит времени запуска (${Math.round(MAX_RUN_MS / 60000)} мин), сохраняем прогресс и завершаем цикл.`);
       break;
     }
     try {
@@ -434,8 +343,6 @@ async function runOnce() {
           chart_stage: prev?.chart_stage || ch.chart_stage || '',
           measures: (prev?.measures || 0) + 1,
           last_ts: now,
-          stock: prev?.stock ?? null,
-          stock_updated_at: prev?.stock_updated_at ?? 0,
         };
 
         byUrl.set(postUrl, shopObj);
@@ -448,10 +355,8 @@ async function runOnce() {
       }
 
       if (sb.isConfigured() && (updatedShops.length >= 50 || processed % 50 === 0)) {
-        const batchShops = updatedShops.splice(0);
-        await fillStocksForBatch(batchShops, now);
         await sb.upsertGroups(updatedGroups.splice(0));
-        await sb.upsertShops(batchShops);
+        await sb.upsertShops(updatedShops.splice(0));
         console.log(`Сохранена партия в Supabase (всего шопсов в базе: ${byUrl.size})`);
       }
     } catch (err) {
@@ -461,13 +366,10 @@ async function runOnce() {
   }
 
   if (sb.isConfigured()) {
-    await fillStocksForBatch(updatedShops, now);
     await sb.upsertGroups(updatedGroups);
     await sb.upsertShops(updatedShops);
-    await enrichExistingStocks(now, TOTAL_DEADLINE_MS);
     console.log(`Готово! В Supabase сохранено/обновлено шопсов: ${byUrl.size}`);
   } else {
-    await fillStocksForBatch([...byUrl.values()], now);
     const result = [...byUrl.values()].sort((a, b) => b.pot - a.pot);
     fs.writeFileSync(SHOPS_PATH, JSON.stringify(result, null, 2), 'utf8');
     console.log(`Готово! Сохранено шопсов в JSON: ${result.length}`);

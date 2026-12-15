@@ -378,7 +378,7 @@ function card(x){
     <span class="ic" title="вовлечённость: (лайки + комментарии + репосты) / просмотры">ER ${er.toFixed(1).replace('.',',')}%</span>
     <span class="ic" title="опубликован ${esc(new Date(x.date*1000).toLocaleString('ru-RU'))}">${I.clock}${ages(x.age_h)}</span>
     ${x.price?`<span>${sp(x.price)} ₽${x.rating?' · ★ '+String(x.rating).replace('.',','):''}</span>`:''}
-    ${x.stock!==null&&x.stock!==undefined?`<span class="ic" title="Суммарно на всех складах (FBO+FBS, макс. 700)">Остаток: ${x.stock>=700?'700+':fmt(x.stock)} шт.</span>`:''}
+    ${/^\d+$/.test(x.sku)?`<span class="ic" data-stock-sku="${esc(x.sku)}" title="Суммарно на всех складах (FBO+FBS, макс. 700)">${liveStocks[x.sku]!==undefined?(liveStocks[x.sku]===null?'':'Остаток: '+(liveStocks[x.sku]>=700?'700+':fmt(liveStocks[x.sku]))+' шт.'):'Остаток: …'}</span>`:''}
     <span class="sp"></span>
     ${/^\d+$/.test(x.sku)?`<a href="https://ozon.ru/product/${x.sku}" target="_blank" rel="noopener">Ozon</a>`:''}
     <a href="${esc(VK+x.url)}" target="_blank" rel="noopener">Пост</a>
@@ -396,8 +396,41 @@ function table(rows){
     <td class="num">${ages(x.age_h)}</td><td class="num">${fmt(x.views)}</td>
     <td class="num ${fresh?'up':''}">${fresh?'+'+fmt(x.sn):'~'+fmt(x.sd)}</td>
     <td class="num">${bst(x.boost)}</td><td class="num">${x.viral?'×'+fmt(x.viral):'—'}</td>
-    <td class="num">${x.stock!==null&&x.stock!==undefined?(x.stock>=700?'700+':fmt(x.stock)):'—'}</td>
+    <td class="num" data-stock-sku="${esc(x.sku)}">${/^\d+$/.test(x.sku)?(liveStocks[x.sku]!==undefined?(liveStocks[x.sku]===null?'—':(liveStocks[x.sku]>=700?'700+':fmt(liveStocks[x.sku]))):'…'):'—'}</td>
     <td class="num">${fmt(x.likes)}</td><td class="num">${fmt(x.comments)}</td><td class="num">${fmt(x.reposts)}</td><td class="num pot">${x.pot}</td></tr>`}).join('')}</tbody></table></div>`}
+
+const liveStocks={};
+async function fetchLiveStocks(list){
+  const skus=[...new Set(list.map(x=>String(x.sku||'')).filter(s=>/^\d+$/.test(s)&&liveStocks[s]===undefined))];
+  if(!skus.length)return;
+  for(let i=0;i<skus.length;i+=50){
+    const chunk=skus.slice(i,i+50);
+    try{
+      const r=await fetch('/auth/api/stocks',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({skus:chunk})});
+      if(!r.ok)throw new Error('HTTP '+r.status);
+      const d=await r.json();
+      const map=d.stocks||{};
+      chunk.forEach(s=>{
+        const val=map[s]!==undefined?map[s]:null;
+        liveStocks[s]=val;
+        document.querySelectorAll(`[data-stock-sku="${s}"]`).forEach(el=>{
+          const isTd=el.tagName==='TD';
+          if(val===null){el.textContent=isTd?'—':'';if(!isTd)el.style.display='none'}
+          else el.textContent=isTd?(val>=700?'700+':fmt(val)):`Остаток: ${val>=700?'700+':fmt(val)} шт.`;
+        });
+      });
+      if(d.configured===false||d.authError)break;
+    }catch{
+      chunk.forEach(s=>{
+        liveStocks[s]=null;
+        document.querySelectorAll(`[data-stock-sku="${s}"]`).forEach(el=>{
+          const isTd=el.tagName==='TD';el.textContent=isTd?'—':'';if(!isTd)el.style.display='none';
+        });
+      });
+      break;
+    }
+  }
+}
 
 function draw(){
   if(!rows.length&&!rest.length){$('list').innerHTML=loading?'':'<div class="panel empty" style="margin-top:10px">Под эти фильтры шопсов нет. Попробуйте расширить возраст или убрать часть галочек.</div>';$('more').innerHTML='';return}
@@ -408,6 +441,7 @@ function draw(){
   const left=rows.length<total?total-rows.length:hasFlags()?restTotal-rest.length:0;
   $('more').innerHTML=left>0?`<button class="btn sec lg" id="moreBtn">Показать ещё · ${sp(left)}</button>`:'';
   if($('moreBtn'))$('moreBtn').onclick=()=>load(true);
+  fetchLiveStocks([...rows,...rest]);
 }
 
 async function load(append){
