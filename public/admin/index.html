@@ -118,6 +118,20 @@ body:not(.locked) #login-screen,body.locked .top .nav-in{display:none!important}
   </section>
 </div>
 <div class="card">
+  <h2>Интеграция MPSTATS (Live-остатки на карточках)</h2>
+  <div id="mp-status-box" style="padding:10px 12px;border-radius:8px;border:1px solid var(--border);margin-bottom:12px;font-size:14px">Загрузка статуса...</div>
+  <div class="row" style="margin-bottom:10px">
+    <textarea id="mp-cookie-input" rows="3" placeholder="Вставьте содержимое JSON-файла кук целиком, строку mp_auth=... или сам JWT-токен" style="flex:1;padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-family:monospace;font-size:12px"></textarea>
+  </div>
+  <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+    <input type="file" id="mp-cookie-file" accept=".json,.txt" style="display:none" onchange="onMpFile(this)">
+    <button class="btn" onclick="document.getElementById('mp-cookie-file').click()">Загрузить файл кук</button>
+    <button class="btn pos" onclick="saveMpCookie()">Сохранить и проверить</button>
+    <button class="btn sec" onclick="checkMpCookie()">Проверить сейчас</button>
+  </div>
+  <div id="mp-msg" style="color:var(--muted);font-size:13px;margin-top:8px"></div>
+</div>
+<div class="card">
   <h2>API-ключи для внешнего софта</h2>
   <div style="color:var(--muted);font-size:13px;margin-bottom:10px">
     Endpoints: <code>GET https://radarshops-live.vercel.app/api/v1/stats | shops | groups | csv | meta</code><br>
@@ -304,12 +318,61 @@ function copyDocs() {
   navigator.clipboard.writeText(document.getElementById('api-docs').textContent);
   document.getElementById('status-msg').textContent = 'Документация скопирована в буфер обмена';
 }
+async function loadMpstatsStatus() {
+  const box = document.getElementById('mp-status-box');
+  const res = await keysApi('/api/admin/keys?action=mpstats_status');
+  if (!res) return;
+  const expText = res.exp ? new Date(res.exp * 1000).toLocaleString('ru-RU') : '—';
+  if (res.status === 'ok') {
+    box.style.borderColor = '#22c55e';
+    box.style.background = 'rgba(34,197,94,.12)';
+    box.innerHTML = `<strong style="color:#22c55e">● Активна</strong> · Токен: <code>${esc(res.preview)}</code> · Действует до: <b>${esc(expText)}</b>`;
+  } else if (res.status === 'expired') {
+    box.style.borderColor = '#f43f5e';
+    box.style.background = 'rgba(244,63,94,.16)';
+    box.innerHTML = `<strong style="color:#f43f5e">▲ Кука умерла!</strong> ${esc(res.last_error || 'Загрузите новый файл куки или вставьте токен ниже.')}`;
+  } else {
+    box.style.borderColor = '#f5c04a';
+    box.style.background = 'rgba(245,192,74,.14)';
+    box.innerHTML = `<strong style="color:#f5c04a">● Не настроена / ошибка</strong> · ${esc(res.last_error || 'Загрузите куки MPSTATS')}`;
+  }
+}
+function onMpFile(input) {
+  const f = input.files && input.files[0];
+  if (!f) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    document.getElementById('mp-cookie-input').value = String(reader.result || '');
+    document.getElementById('mp-msg').textContent = `Файл "${f.name}" прочитан — нажмите «Сохранить и проверить»`;
+  };
+  reader.readAsText(f);
+}
+async function saveMpCookie() {
+  const raw = document.getElementById('mp-cookie-input').value.trim();
+  if (!raw) { document.getElementById('mp-msg').textContent = 'Вставьте куки текстом или выберите файл'; return; }
+  document.getElementById('mp-msg').textContent = 'Сохранение и проверка...';
+  const res = await keysApi('/api/admin/keys?action=mpstats_cookie', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ raw })
+  });
+  if (!res) return;
+  document.getElementById('mp-cookie-input').value = '';
+  document.getElementById('mp-msg').textContent = res.status === 'ok' ? 'Кука сохранена и прошла живую проверку!' : ('Сохранено, но проверка вернула ошибку: ' + (res.last_error || res.status));
+  loadMpstatsStatus();
+}
+async function checkMpCookie() {
+  document.getElementById('mp-msg').textContent = 'Проверяю запрос к MPSTATS...';
+  const res = await keysApi('/api/admin/keys?action=mpstats_check', { method: 'POST' });
+  if (!res) return;
+  document.getElementById('mp-msg').textContent = res.status === 'ok' ? 'Проверка успешна: MPSTATS отвечает 200 OK' : ('Ошибка: ' + (res.last_error || res.status));
+  loadMpstatsStatus();
+}
 // Сначала проверяем вход; данные админки грузим только после него.
 async function start() {
   const ok = await keysApi('/api/admin/keys');
   if (!ok) return;
   load();
   loadKeys();
+  loadMpstatsStatus();
 }
 migrateToken().then(start);
 </script>

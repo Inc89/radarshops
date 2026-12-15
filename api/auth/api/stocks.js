@@ -1,4 +1,35 @@
-const MPSTATS_MP_AUTH = (process.env.MPSTATS_MP_AUTH || '').trim();
+const { sb } = require('../../../lib/api');
+
+const ENV_MP_AUTH = (process.env.MPSTATS_MP_AUTH || '').trim();
+let cache = { ts: 0, mp_auth: '', status: 'missing', rawVal: {} };
+
+async function getMpAuthSetting() {
+  const now = Date.now();
+  if (now - cache.ts < 30000 && cache.mp_auth) return cache;
+  try {
+    const rows = await sb('settings?key=eq.mpstats_mp_auth&select=value&limit=1');
+    const val = (Array.isArray(rows) && rows[0]?.value) || {};
+    const mp = String(val.mp_auth || ENV_MP_AUTH || '').trim();
+    cache = { ts: now, mp_auth: mp, status: mp ? (val.status || 'ok') : 'missing', rawVal: val };
+    return cache;
+  } catch {
+    return { ts: now, mp_auth: ENV_MP_AUTH, status: ENV_MP_AUTH ? 'ok' : 'missing', rawVal: {} };
+  }
+}
+
+async function setMpAuthStatus(status, lastError) {
+  if (cache.status === status && !lastError) return;
+  cache.status = status;
+  cache.ts = Date.now();
+  try {
+    const nextVal = { ...cache.rawVal, mp_auth: cache.mp_auth, status, last_error: lastError || '' };
+    await sb('settings?on_conflict=key', {
+      method: 'POST',
+      headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+      body: { key: 'mpstats_mp_auth', value: nextVal, updated_at: new Date().toISOString() },
+    });
+  } catch {}
+}
 
 module.exports = async (req, res) => {
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
@@ -6,8 +37,12 @@ module.exports = async (req, res) => {
 
   if (req.method === 'OPTIONS') return res.status(204).end();
 
-  if (!MPSTATS_MP_AUTH) {
+  const cfg = await getMpAuthSetting();
+  if (!cfg.mp_auth) {
     return res.end(JSON.stringify({ ok: false, configured: false, stocks: {} }));
+  }
+  if (cfg.status === 'expired') {
+    return res.end(JSON.stringify({ ok: false, configured: true, authError: true, status: 401, stocks: {} }));
   }
 
   let rawSkus = [];
@@ -33,16 +68,21 @@ module.exports = async (req, res) => {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        Cookie: `mp_auth=${MPSTATS_MP_AUTH}`,
+        Cookie: `mp_auth=${cfg.mp_auth}`,
       },
       body: JSON.stringify({ skus }),
     });
 
     if (r.status === 401 || r.status === 403) {
+      await setMpAuthStatus('expired', `HTTP ${r.status}: кука истекла или сброшена (${new Date().toLocaleString('ru-RU')})`);
       return res.end(JSON.stringify({ ok: false, configured: true, authError: true, status: r.status, stocks: {} }));
     }
     if (!r.ok) {
       return res.end(JSON.stringify({ ok: false, configured: true, status: r.status, stocks: {} }));
+    }
+
+    if (cfg.status !== 'ok') {
+      await setMpAuthStatus('ok', '');
     }
 
     const json = await r.json();

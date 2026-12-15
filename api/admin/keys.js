@@ -9,6 +9,54 @@ function readBody(req) {
   return body || {};
 }
 
+function extractMpAuth(raw) {
+  const txt = String(raw || '').trim();
+  if (!txt) return '';
+  if (txt.startsWith('[') || txt.startsWith('{')) {
+    try {
+      const parsed = JSON.parse(txt);
+      const arr = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.cookies) ? parsed.cookies : [parsed]);
+      const found = arr.find((c) => c && c.name === 'mp_auth' && c.value);
+      if (found) return String(found.value).trim();
+    } catch {}
+  }
+  const m = txt.match(/mp_auth=([^;\s\r\n"']+)/);
+  if (m) return m[1].trim();
+  const jwt = txt.match(/eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/);
+  return jwt ? jwt[0] : txt.split(/\s+/)[0];
+}
+
+function decodeJwtExp(token) {
+  try {
+    const part = token.split('.')[1];
+    if (!part) return 0;
+    const json = JSON.parse(Buffer.from(part, 'base64url').toString('utf8'));
+    return Number(json.exp || 0);
+  } catch {
+    return 0;
+  }
+}
+
+async function testMpAuth(mpAuth) {
+  if (!mpAuth) return { ok: false, status: 'missing', error: 'Кука не задана' };
+  try {
+    const r = await fetch('https://mp-plugin.mpstats.io/api/v1/oz/warehouses', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: `mp_auth=${mpAuth}` },
+      body: JSON.stringify({ skus: [2233278522] }),
+    });
+    if (r.status === 401 || r.status === 403) {
+      return { ok: false, status: 'expired', error: `HTTP ${r.status}: кука истекла или сброшена` };
+    }
+    if (!r.ok) {
+      return { ok: false, status: 'error', error: `HTTP ${r.status}` };
+    }
+    return { ok: true, status: 'ok', error: '' };
+  } catch (e) {
+    return { ok: false, status: 'error', error: e.message };
+  }
+}
+
 module.exports = async (req, res) => {
   try {
     const action = new URL(req.url, 'http://localhost').searchParams.get('action') || '';
@@ -32,6 +80,57 @@ module.exports = async (req, res) => {
     }
 
     if (!requireAdmin(req, res)) return;
+
+    if (action === 'mpstats_status' && req.method === 'GET') {
+      const rows = await sb('settings?key=eq.mpstats_mp_auth&select=value,updated_at&limit=1');
+      const row = Array.isArray(rows) ? rows[0] : null;
+      const val = (row && row.value) || {};
+      const mp = String(val.mp_auth || '');
+      return send(res, 200, {
+        ok: true,
+        status: mp ? (val.status || 'ok') : 'missing',
+        exp: Number(val.exp || 0),
+        last_error: val.last_error || '',
+        updated_at: row?.updated_at || null,
+        preview: mp ? `${mp.slice(0, 12)}…${mp.slice(-6)}` : '',
+      });
+    }
+
+    if (action === 'mpstats_check' && req.method === 'POST') {
+      const rows = await sb('settings?key=eq.mpstats_mp_auth&select=value&limit=1');
+      const val = (Array.isArray(rows) && rows[0]?.value) || {};
+      const mp = String(val.mp_auth || '');
+      const check = await testMpAuth(mp);
+      const nextVal = { ...val, status: check.status, last_error: check.error };
+      await sb('settings?on_conflict=key', {
+        method: 'POST',
+        headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+        body: { key: 'mpstats_mp_auth', value: nextVal, updated_at: new Date().toISOString() },
+      });
+      return send(res, 200, { ok: true, status: check.status, exp: Number(val.exp || 0), last_error: check.error });
+    }
+
+    if (action === 'mpstats_cookie' && req.method === 'POST') {
+      const mp = extractMpAuth(readBody(req).raw);
+      if (!mp || !mp.includes('.')) {
+        return send(res, 400, { ok: false, error: 'Не удалось найти куку mp_auth (JWT) в файле или тексте' });
+      }
+      const exp = decodeJwtExp(mp);
+      const check = await testMpAuth(mp);
+      const nextVal = { mp_auth: mp, status: check.status, exp, last_error: check.error };
+      await sb('settings?on_conflict=key', {
+        method: 'POST',
+        headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+        body: { key: 'mpstats_mp_auth', value: nextVal, updated_at: new Date().toISOString() },
+      });
+      return send(res, 200, {
+        ok: true,
+        status: check.status,
+        exp,
+        last_error: check.error,
+        preview: `${mp.slice(0, 12)}…${mp.slice(-6)}`,
+      });
+    }
 
     if (req.method === 'GET') {
       const rows = await sb('api_keys?select=id,name,api_key,created_at,last_used_at&order=id.desc');
