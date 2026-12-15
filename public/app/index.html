@@ -378,7 +378,7 @@ function card(x){
     <span class="ic" title="вовлечённость: (лайки + комментарии + репосты) / просмотры">ER ${er.toFixed(1).replace('.',',')}%</span>
     <span class="ic" title="опубликован ${esc(new Date(x.date*1000).toLocaleString('ru-RU'))}">${I.clock}${ages(x.age_h)}</span>
     ${x.price?`<span>${sp(x.price)} ₽${x.rating?' · ★ '+String(x.rating).replace('.',','):''}</span>`:''}
-    ${/^\d+$/.test(x.sku)?`<span class="ic" data-stock-sku="${esc(x.sku)}" title="Суммарно на всех складах (FBO+FBS, макс. 700)">${liveStocks[x.sku]!==undefined?(liveStocks[x.sku]===null?'':'Остаток: '+(liveStocks[x.sku]>=700?'700+':fmt(liveStocks[x.sku]))+' шт.'):'Остаток: …'}</span>`:''}
+    ${/^\d+$/.test(x.sku)?`<span class="ic" data-stock-sku="${esc(x.sku)}" title="Суммарно на всех складах (FBO+FBS, макс. 700)">${liveStocks[x.sku]!==undefined?(liveStocks[x.sku]===null?'Остаток: нет данных':'Остаток: '+(liveStocks[x.sku]>=700?'700+':fmt(liveStocks[x.sku]))+' шт.'):'Остаток: …'}</span>`:''}
     <span class="sp"></span>
     ${/^\d+$/.test(x.sku)?`<a href="https://ozon.ru/product/${x.sku}" target="_blank" rel="noopener">Ozon</a>`:''}
     <a href="${esc(VK+x.url)}" target="_blank" rel="noopener">Пост</a>
@@ -415,8 +415,8 @@ async function fetchLiveStocks(list){
         liveStocks[s]=val;
         document.querySelectorAll(`[data-stock-sku="${s}"]`).forEach(el=>{
           const isTd=el.tagName==='TD';
-          if(val===null){el.textContent=isTd?'—':'';if(!isTd)el.style.display='none'}
-          else el.textContent=isTd?(val>=700?'700+':fmt(val)):`Остаток: ${val>=700?'700+':fmt(val)} шт.`;
+          if(val===null){el.textContent=isTd?'нет данных':'Остаток: нет данных';el.style.display=''}
+          else{el.textContent=isTd?(val>=700?'700+':fmt(val)):`Остаток: ${val>=700?'700+':fmt(val)} шт.`;el.style.display=''}
         });
       });
       if(d.configured===false||d.authError)break;
@@ -425,7 +425,7 @@ async function fetchLiveStocks(list){
       chunk.forEach(s=>{
         liveStocks[s]=null;
         document.querySelectorAll(`[data-stock-sku="${s}"]`).forEach(el=>{
-          const isTd=el.tagName==='TD';el.textContent=isTd?'—':'';if(!isTd)el.style.display='none';
+          const isTd=el.tagName==='TD';el.textContent=isTd?'—':'Остаток: нет данных';
         });
       });
       break;
