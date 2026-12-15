@@ -48,6 +48,7 @@ jobs:
           VK_TOKEN: ${{ secrets.VK_TOKEN }}
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
+          MPSTATS_MP_AUTH: ${{ secrets.MPSTATS_MP_AUTH }}
           SYNC_CHART: ${{ (github.event.schedule == '0 3 1 * *' || inputs.fetch_chart == true || inputs.sync_chart == true) && '1' || '0' }}
           MAX_RUN_MS: ${{ inputs.max_run_ms || '6300000' }}
         run: node collector.js

@@ -378,6 +378,7 @@ function card(x){
     <span class="ic" title="вовлечённость: (лайки + комментарии + репосты) / просмотры">ER ${er.toFixed(1).replace('.',',')}%</span>
     <span class="ic" title="опубликован ${esc(new Date(x.date*1000).toLocaleString('ru-RU'))}">${I.clock}${ages(x.age_h)}</span>
     ${x.price?`<span>${sp(x.price)} ₽${x.rating?' · ★ '+String(x.rating).replace('.',','):''}</span>`:''}
+    ${x.stock!==null&&x.stock!==undefined?`<span class="ic" title="Суммарно на всех складах (FBO+FBS, макс. 700)">Остаток: ${x.stock>=700?'700+':fmt(x.stock)} шт.</span>`:''}
     <span class="sp"></span>
     ${/^\d+$/.test(x.sku)?`<a href="https://ozon.ru/product/${x.sku}" target="_blank" rel="noopener">Ozon</a>`:''}
     <a href="${esc(VK+x.url)}" target="_blank" rel="noopener">Пост</a>
@@ -386,7 +387,7 @@ function card(x){
 </article>`}
 
 function table(rows){
-  const H=[['','',''],['Публикация','',''],['Группа','',''],['Возраст','a',''],['Просмотры','v',''],['В час','s',''],['Разгон','',''],['К подп.','x',''],['Лайки','l',''],['Комм.','',''],['Репосты','',''],['Потенц.','p','']];
+  const H=[['','',''],['Публикация','',''],['Группа','',''],['Возраст','a',''],['Просмотры','v',''],['В час','s',''],['Разгон','',''],['К подп.','x',''],['Остаток','',''],['Лайки','l',''],['Комм.','',''],['Репосты','',''],['Потенц.','p','']];
   return `<div class="panel tbl"><table><thead><tr>${H.map(([t,s])=>`<th${s?` data-s="${s}"`:''} class="${F.sort===s?'on':''}">${t}</th>`).join('')}</tr></thead><tbody>${rows.map(x=>{
     const fresh=x.measures>=2&&x.age_h<=480;
     return `<tr><td><a href="${esc(VK+x.url)}" target="_blank" rel="noopener">${x.img?`<img class="mini" loading="lazy" src="${esc(x.img)}" alt="">`:'<span class="mini"></span>'}</a></td>
@@ -395,6 +396,7 @@ function table(rows){
     <td class="num">${ages(x.age_h)}</td><td class="num">${fmt(x.views)}</td>
     <td class="num ${fresh?'up':''}">${fresh?'+'+fmt(x.sn):'~'+fmt(x.sd)}</td>
     <td class="num">${bst(x.boost)}</td><td class="num">${x.viral?'×'+fmt(x.viral):'—'}</td>
+    <td class="num">${x.stock!==null&&x.stock!==undefined?(x.stock>=700?'700+':fmt(x.stock)):'—'}</td>
     <td class="num">${fmt(x.likes)}</td><td class="num">${fmt(x.comments)}</td><td class="num">${fmt(x.reposts)}</td><td class="num pot">${x.pot}</td></tr>`}).join('')}</tbody></table></div>`}
 
 function draw(){
