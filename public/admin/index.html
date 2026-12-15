@@ -134,7 +134,7 @@ body:not(.locked) #login-screen,body.locked .top .nav-in{display:none!important}
 <div class="card">
   <h2>API-ключи для внешнего софта</h2>
   <div style="color:var(--muted);font-size:13px;margin-bottom:10px">
-    Endpoints: <code>GET https://radarshops-live.vercel.app/api/v1/stats | shops | groups | csv | meta</code><br>
+    Endpoints: <code>GET https://radarshops-live.vercel.app/api/v1/stats | shops | groups | csv | meta | stocks</code><br>
     Заголовок: <code>X-API-Key: &lt;ваш_ключ&gt;</code> (или <code>Authorization: Bearer &lt;ваш_ключ&gt;</code>)
   </div>
   <div id="keys-msg" style="color:var(--muted);font-size:13px;margin-bottom:8px"></div>
@@ -171,7 +171,8 @@ body:not(.locked) #login-screen,body.locked .top .nav-in{display:none!important}
 - since: unix-секунды, только шопсы с last_ts &gt;= since
 - sku: точное совпадение артикула Ozon
 - url: точное совпадение wall-&lt;owner&gt;_&lt;post&gt;
-Ответ: { ok, total, page, per_page, items: [ все поля шопса ] }
+- stocks: 1 (по умолчанию при per_page &lt;= 100) — live-остатки Ozon (FBO+FBS, поле stock); 0 — отключить
+Ответ: { ok, total, page, per_page, items: [ все поля шопса + stock ] }
 
 3. GET /api/v1/groups
 Группы VK. Параметры:
@@ -188,6 +189,12 @@ body:not(.locked) #login-screen,body.locked .top .nav-in{display:none!important}
 5. GET /api/v1/meta
 Справочники интерфейса: tabs, presets, sorts, mems, ages, defaults и fields (описание полей шопса).
 Ответ: { ok, tabs, presets, sorts, mems, ages, defaults, fields }
+
+6. GET или POST /api/v1/stocks
+Получение live-остатков Ozon (FBO+FBS, до 700 шт.) напрямую через MPSTATS по массиву SKU (до 100 за запрос).
+- GET: ?skus=2233278522,3093368246
+- POST JSON: { "skus": [2233278522, 3093368246] }
+Ответ: { ok, configured, authError, stocks: { "2233278522": 700, ... } }
 
 Ошибки:
 - 401 { ok: false, error: "Invalid or missing API key" }
