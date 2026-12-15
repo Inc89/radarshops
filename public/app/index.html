@@ -258,7 +258,7 @@ const I={
 let ME=null,STATS=null;
 const DEF={tab:'all',sort:'p',age:0,mem:0,stock_on:0,min_stock:1,hot:0,viral:0,chart:0,q:'',view:'cards'};
 let F=Object.assign({},DEF);
-let rows=[],authors={},page=1,total=0,loading=false;
+let rows=[],authors={},page=1,total=0,loading=false,stockOffset=0,stockHasMore=false;
 /* «остальные»: если галочки дали мало шопсов, ниже идут прочие с теми же возрастом/подписчиками/поиском */
 let rest=[],restPage=0,restTotal=0;
 const hasFlags=()=>!!(F.hot||F.viral||F.chart);
@@ -373,10 +373,12 @@ function speedCell(x){
 const owner=u=>{const m=u.match(/(?:wall|clip)(-?)(\d+)_/);return m?(m[1]?'club':'id')+m[2]:''};
 /* разгон: ×N к обычному активному шопсу; от 10 — целым числом */
 const bst=b=>b?'×'+(b>=10?fmt(Math.round(b)):String(b).replace('.',',')):'—';
+const stockValOf=x=>{const s=String(x.sku||'');return liveStocks[s]!==undefined?liveStocks[s]:x.stock};
 function card(x){
   const title=x.title||x.head||'Шопс';
   const au=authors[x.akey]||[];
   const er=x.views?((x.likes+x.comments+x.reposts)/x.views*100):0;
+  const sv=stockValOf(x);
   return `<article class="shop">
   <a class="th" href="${esc(VK+x.url)}" target="_blank" rel="noopener">${x.img?`<img loading="lazy" src="${esc(x.img)}" alt="">`:''}</a>
   <div class="hd">
@@ -398,7 +400,7 @@ function card(x){
     <span class="ic" title="вовлечённость: (лайки + комментарии + репосты) / просмотры">ER ${er.toFixed(1).replace('.',',')}%</span>
     <span class="ic" title="опубликован ${esc(new Date(x.date*1000).toLocaleString('ru-RU'))}">${I.clock}${ages(x.age_h)}</span>
     ${x.price?`<span>${sp(x.price)} ₽${x.rating?' · ★ '+String(x.rating).replace('.',','):''}</span>`:''}
-    ${/^\d+$/.test(x.sku)?`<span class="ic" data-stock-sku="${esc(x.sku)}" title="Суммарно на всех складах (FBO+FBS, макс. 700)">${liveStocks[x.sku]!==undefined?(liveStocks[x.sku]===null?'Остаток: нет данных':'Остаток: '+(liveStocks[x.sku]>=700?'700+':fmt(liveStocks[x.sku]))+' шт.'):'Остаток: …'}</span>`:''}
+    ${/^\d+$/.test(x.sku)?`<span class="ic" data-stock-sku="${esc(x.sku)}" title="Суммарно на всех складах (FBO+FBS, макс. 700)">${sv!==undefined?(sv===null?'Остаток: нет данных':'Остаток: '+(sv>=700?'700+':fmt(sv))+' шт.'):'Остаток: …'}</span>`:''}
     <span class="sp"></span>
     ${/^\d+$/.test(x.sku)?`<a href="https://ozon.ru/product/${x.sku}" target="_blank" rel="noopener">Ozon</a>`:''}
     <a href="${esc(VK+x.url)}" target="_blank" rel="noopener">Пост</a>
@@ -410,13 +412,14 @@ function table(rows){
   const H=[['','',''],['Публикация','',''],['Группа','',''],['Возраст','a',''],['Просмотры','v',''],['В час','s',''],['Разгон','',''],['К подп.','x',''],['Остаток','',''],['Лайки','l',''],['Комм.','',''],['Репосты','',''],['Потенц.','p','']];
   return `<div class="panel tbl"><table><thead><tr>${H.map(([t,s])=>`<th${s?` data-s="${s}"`:''} class="${F.sort===s?'on':''}">${t}</th>`).join('')}</tr></thead><tbody>${rows.map(x=>{
     const fresh=x.measures>=2&&x.age_h<=480;
+    const sv=stockValOf(x);
     return `<tr><td><a href="${esc(VK+x.url)}" target="_blank" rel="noopener">${x.img?`<img class="mini" loading="lazy" src="${esc(x.img)}" alt="">`:'<span class="mini"></span>'}</a></td>
     <td><a class="t2" href="${esc(VK+x.url)}" target="_blank" rel="noopener">${esc(x.title||x.head||'Шопс')}</a><div class="tags">${tags(x)}</div></td>
     <td><span class="g2" title="${esc(x.grp)}">${esc(x.grp)}</span><small class="num">${fmt(x.members)} подп.</small></td>
     <td class="num">${ages(x.age_h)}</td><td class="num">${fmt(x.views)}</td>
     <td class="num ${fresh?'up':''}">${fresh?'+'+fmt(x.sn):'~'+fmt(x.sd)}</td>
     <td class="num">${bst(x.boost)}</td><td class="num">${x.viral?'×'+fmt(x.viral):'—'}</td>
-    <td class="num" data-stock-sku="${esc(x.sku)}">${/^\d+$/.test(x.sku)?(liveStocks[x.sku]!==undefined?(liveStocks[x.sku]===null?'—':(liveStocks[x.sku]>=700?'700+':fmt(liveStocks[x.sku]))):'…'):'—'}</td>
+    <td class="num" data-stock-sku="${esc(x.sku)}">${/^\d+$/.test(x.sku)?(sv!==undefined?(sv===null?'нет данных':(sv>=700?'700+':fmt(sv))):'…'):'—'}</td>
     <td class="num">${fmt(x.likes)}</td><td class="num">${fmt(x.comments)}</td><td class="num">${fmt(x.reposts)}</td><td class="num pot">${x.pot}</td></tr>`}).join('')}</tbody></table></div>`}
 
 const liveStocks={};
@@ -466,7 +469,12 @@ function draw(){
   const sep=rest.length?`<div class="rest-h"><b>Остальные шопсы</b><span>${rows.length?'не подходят под галочки':'под галочки шопсов нет'} · ${esc(sortName)} · ${sp(restTotal)}</span></div>`:'';
   $('list').innerHTML=block(rows)+sep+block(rest);
   const left=rows.length<total?total-rows.length:hasFlags()?restTotal-rest.length:0;
-  $('more').innerHTML=left>0?`<button class="btn sec lg" id="moreBtn">Показать ещё · ${sp(left)}</button>`:'';
+  if(F.stock_on){
+    $('more').innerHTML=stockHasMore?`<button class="btn sec lg" id="moreBtn">Показать ещё</button>`:'';
+  }else{
+    const step=Math.min(40,left);
+    $('more').innerHTML=step>0?`<button class="btn sec lg" id="moreBtn">Показать ещё · ${sp(step)}</button>`:'';
+  }
   if($('moreBtn'))$('moreBtn').onclick=()=>load(true);
   fetchLiveStocks([...rows,...rest]);
 }
@@ -474,17 +482,17 @@ function draw(){
 let activeCtrl=null,reqSeq=0;
 async function load(append){
   if(append&&loading)return;
-  if(append&&rows.length>=total&&hasFlags())return loadRest();
+  if(append&&!F.stock_on&&rows.length>=total&&hasFlags())return loadRest();
   if(!append){
     if(activeCtrl)try{activeCtrl.abort()}catch(_){}
     if(stockCtrl)try{stockCtrl.abort()}catch(_){}
-    page=1;rest=[];restPage=0;restTotal=0;writeHash();syncUI();$('count').textContent='Загрузка…';
+    page=1;rest=[];restPage=0;restTotal=0;stockOffset=0;stockHasMore=false;writeHash();syncUI();$('count').textContent='Загрузка…';
   }else page++;
   const seq=++reqSeq;
   activeCtrl=typeof AbortController!=='undefined'?new AbortController():null;
   loading=true;
   const p=new URLSearchParams({sort:F.sort,age:F.age,mem:F.mem,page});
-  ['hot','viral','chart'].forEach(k=>F[k]&&p.set(k,1));if(F.stock_on){p.set('stock_on',1);p.set('min_stock',F.min_stock)}if(F.q)p.set('q',F.q);
+  ['hot','viral','chart'].forEach(k=>F[k]&&p.set(k,1));if(F.stock_on){p.set('stock_on',1);p.set('min_stock',F.min_stock);if(append)p.set('offset',stockOffset)}if(F.q)p.set('q',F.q);
   let r;
   try{
     r=await api('/auth/api/shops?'+p,null,activeCtrl?activeCtrl.signal:undefined);
@@ -500,11 +508,15 @@ async function load(append){
   if(r.status===402){ME.plan='expired';return route()}
   if(r.status!==200){$('count').textContent='Данные сейчас обновляются, попробуйте через минуту.';return}
   const d=r.data;total=d.total;
+  stockOffset=d.next_offset||0;
+  stockHasMore=!!d.has_more;
   rows=append?rows.concat(d.items):d.items;
   authors=Object.assign(append?authors:{},d.authors);
-  $('count').textContent=`Найдено ${sp(total)} ${plural(total,'шопс','шопса','шопсов')}`;
+  $('count').textContent=F.stock_on
+    ?`Показано ${sp(rows.length)} ${plural(rows.length,'шопс','шопса','шопсов')} с остатком от ${sp(F.min_stock)} шт.`
+    :`Найдено ${sp(total)} ${plural(total,'шопс','шопса','шопсов')}`;
   draw();
-  if(hasFlags()&&rows.length>=total&&!rest.length&&rows.length<40)loadRest();
+  if(!F.stock_on&&hasFlags()&&rows.length>=total&&!rest.length&&rows.length<40)loadRest();
 }
 
 async function loadRest(){
