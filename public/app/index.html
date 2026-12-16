@@ -373,7 +373,7 @@ function speedCell(x){
 const owner=u=>{const m=u.match(/(?:wall|clip)(-?)(\d+)_/);return m?(m[1]?'club':'id')+m[2]:''};
 /* разгон: ×N к обычному активному шопсу; от 10 — целым числом */
 const bst=b=>b?'×'+(b>=10?fmt(Math.round(b)):String(b).replace('.',',')):'—';
-const stockValOf=x=>{const s=String(x.sku||'');return liveStocks[s]!==undefined?liveStocks[s]:x.stock};
+const stockValOf=x=>{const s=String(x.sku||'');return liveStocks[s]!==undefined?liveStocks[s]:(x.stock!==null&&x.stock!==undefined?x.stock:undefined)};
 function card(x){
   const title=x.title||x.head||'Шопс';
   const au=authors[x.akey]||[];
@@ -425,7 +425,7 @@ function table(rows){
 const liveStocks={};
 let stockCtrl=null;
 async function fetchLiveStocks(list){
-  list.forEach(x=>{if(x.sku&&x.stock!==undefined&&liveStocks[x.sku]===undefined)liveStocks[x.sku]=x.stock});
+  list.forEach(x=>{if(x.sku&&x.stock!==null&&x.stock!==undefined&&liveStocks[x.sku]===undefined)liveStocks[x.sku]=x.stock});
   const skus=[...new Set(list.map(x=>String(x.sku||'')).filter(s=>/^\d+$/.test(s)&&liveStocks[s]===undefined))];
   if(!skus.length)return;
   if(stockCtrl)try{stockCtrl.abort()}catch(_){}
