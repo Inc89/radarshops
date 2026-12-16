@@ -256,7 +256,7 @@ const I={
 };
 
 let ME=null,STATS=null;
-const DEF={tab:'all',sort:'p',age:0,mem:0,stock_on:0,min_stock:1,hot:0,viral:0,chart:0,q:'',view:'cards'};
+const DEF={tab:'all',sort:'p',age:0,mem:0,stock_on:0,min_stock:1,price_on:0,max_price:1000,hot:0,viral:0,chart:0,q:'',view:'cards'};
 let F=Object.assign({},DEF);
 let rawRows=[],rawRest=[],rows=[],authors={},page=1,total=0,loading=false;
 /* «остальные»: если галочки дали мало шопсов, ниже идут прочие с теми же возрастом/подписчиками/поиском */
@@ -289,6 +289,12 @@ function renderShell(){
         <span style="color:var(--muted);font-size:13px">от</span>
         <input id="f-min-stock" type="number" min="0" max="10000" step="1" placeholder="1" style="width:90px;padding:6px 8px;border-radius:8px;border:1px solid var(--line);background:var(--card2);color:var(--ink);font-size:13px">
         <span style="color:var(--muted);font-size:13px">шт.</span>
+      </div>
+      <label class="chk"><input type="checkbox" id="f-price-on"><span>Цена на товар</span></label>
+      <div style="display:flex;align-items:center;gap:8px;padding:2px 16px 6px 44px">
+        <span style="color:var(--muted);font-size:13px">до</span>
+        <input id="f-max-price" type="number" min="0" max="1000000" step="10" placeholder="1000" style="width:90px;padding:6px 8px;border-radius:8px;border:1px solid var(--line);background:var(--card2);color:var(--ink);font-size:13px">
+        <span style="color:var(--muted);font-size:13px">₽</span>
       </div>
       <div class="sep"></div>
       <label class="chk"><input type="checkbox" id="f-hot"><span>Взлетает сейчас<small>скорость ≥ 300/ч и в 2 раза выше обычной</small></span></label>
@@ -327,6 +333,14 @@ function renderShell(){
     if(F.stock_on)stTimer=setTimeout(()=>{writeHash();applyStockFilter(true)},250);
   };
   $('f-min-stock').onkeydown=e=>{if(e.key==='Enter'){clearTimeout(stTimer);F.min_stock=Math.max(0,parseInt(e.target.value||'0',10)||0);if(F.stock_on){writeHash();applyStockFilter(true)}}};
+  $('f-price-on').onchange=e=>{F.price_on=e.target.checked?1:0;F.tab='all';load()};
+  let prTimer;
+  $('f-max-price').oninput=e=>{
+    clearTimeout(prTimer);
+    F.max_price=Math.max(0,parseInt(e.target.value||'0',10)||0);
+    if(F.price_on)prTimer=setTimeout(()=>{F.tab='all';load()},400);
+  };
+  $('f-max-price').onkeydown=e=>{if(e.key==='Enter'){clearTimeout(prTimer);F.max_price=Math.max(0,parseInt(e.target.value||'0',10)||0);if(F.price_on){F.tab='all';load()}}};
   $('f-reset').onclick=()=>{F=Object.assign({},DEF,{view:F.view});load()};
   $('tabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;F=Object.assign({},DEF,{view:F.view,q:F.q},TABSET[b.dataset.t],{tab:b.dataset.t});load()};
   $('sort').onchange=e=>{F.sort=e.target.value;load()};
@@ -342,6 +356,8 @@ function syncUI(){
   ['hot','viral','chart'].forEach(k=>$('f-'+k).checked=!!F[k]);
   $('f-stock-on').checked=!!F.stock_on;
   if(document.activeElement!==$('f-min-stock'))$('f-min-stock').value=F.min_stock;
+  $('f-price-on').checked=!!F.price_on;
+  if(document.activeElement!==$('f-max-price'))$('f-max-price').value=F.max_price;
   document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===F.tab));
   $('sort').value=F.sort;
   if(document.activeElement!==$('q'))$('q').value=F.q;
@@ -398,11 +414,11 @@ function card(x){
     <span class="ic" title="вовлечённость: (лайки + комментарии + репосты) / просмотры">ER ${er.toFixed(1).replace('.',',')}%</span>
     <span class="ic" title="опубликован ${esc(new Date(x.date*1000).toLocaleString('ru-RU'))}">${I.clock}${ages(x.age_h)}</span>
     ${x.price?`<span>${sp(x.price)} ₽${x.rating?' · ★ '+String(x.rating).replace('.',','):''}</span>`:''}
-    ${/^\d+$/.test(x.sku)?`<span class="ic" data-stock-sku="${esc(x.sku)}" title="Суммарно на всех складах (FBO+FBS, макс. 700)">${sv!==undefined?(sv===null?'Остаток: нет данных':'Остаток: '+(sv>=700?'700+':fmt(sv))+' шт.'):'Остаток: …'}</span>`:''}
     <span class="sp"></span>
     ${/^\d+$/.test(x.sku)?`<a href="https://ozon.ru/product/${x.sku}" target="_blank" rel="noopener">Ozon</a>`:''}
     <a href="${esc(VK+x.url)}" target="_blank" rel="noopener">Пост</a>
   </div>
+  ${/^\d+$/.test(x.sku)?`<div class="meta" style="margin-top:4px"><span class="ic" data-stock-sku="${esc(x.sku)}" title="Суммарно на всех складах (FBO+FBS, макс. 700)">${sv!==undefined?(sv===null?'Остаток: нет данных':'Остаток: '+(sv>=700?'700+':fmt(sv))+' шт.'):'Остаток: …'}</span></div>`:''}
   ${x.n_auth>1?`<details class="auth"><summary>${I.users.replace('<svg','<svg width="13" height="13" style="vertical-align:-2px"')} Этот товар у ${x.n_auth} ${plural(x.n_auth,'автора','авторов','авторов')}</summary><div class="al">${au.map(a=>`<a href="${esc(VK+a[1])}" target="_blank" rel="noopener">${esc(a[0])}</a>`).join('')}</div></details>`:''}
 </article>`}
 
@@ -511,7 +527,7 @@ async function load(append){
   activeCtrl=typeof AbortController!=='undefined'?new AbortController():null;
   loading=true;
   const p=new URLSearchParams({sort:F.sort,age:F.age,mem:F.mem,page});
-  ['hot','viral','chart'].forEach(k=>F[k]&&p.set(k,1));if(F.q)p.set('q',F.q);
+  ['hot','viral','chart'].forEach(k=>F[k]&&p.set(k,1));if(F.price_on&&F.max_price>0){p.set('price_on',1);p.set('max_price',F.max_price)}if(F.q)p.set('q',F.q);
   let r;
   try{
     r=await api('/auth/api/shops?'+p,null,activeCtrl?activeCtrl.signal:undefined);
@@ -536,7 +552,7 @@ async function load(append){
 async function loadRest(){
   if(loading)return;loading=true;
   const p=new URLSearchParams({sort:F.sort,age:F.age,mem:F.mem,page:++restPage,rest:1});
-  ['hot','viral','chart'].forEach(k=>F[k]&&p.set(k,1));if(F.q)p.set('q',F.q);
+  ['hot','viral','chart'].forEach(k=>F[k]&&p.set(k,1));if(F.price_on&&F.max_price>0){p.set('price_on',1);p.set('max_price',F.max_price)}if(F.q)p.set('q',F.q);
   const r=await api('/auth/api/shops?'+p);
   loading=false;
   if(r.status!==200){restPage--;return}
