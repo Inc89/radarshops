@@ -1,5 +1,4 @@
 const { send, requireKey, queryShops, attachAuthors, ownerPath, ozonUrl } = require('../../lib/api');
-const { fetchStocksBySkus, fetchPricesBySkus } = require('../../lib/mpstats');
 
 module.exports = async (req, res) => {
   try {
@@ -7,26 +6,13 @@ module.exports = async (req, res) => {
     const q = new URL(req.url, 'http://localhost').searchParams;
     const r = await queryShops(q, { perPageDefault: 40, perPageMax: 1000 });
     const withAuthors = q.get('authors') !== '0';
-    const wantStocks = !r.stock_filtered && q.get('stocks') !== '0' && (q.get('stocks') === '1' || r.items.length <= 100);
-    const wantPrices = !r.price_filtered && q.get('prices') !== '0' && (q.get('prices') === '1' || r.items.length <= 40);
-
-    const skus = r.items.map((x) => x.sku);
-    const [by, stockRes, priceRes] = await Promise.all([
-      withAuthors ? attachAuthors(r.items) : Promise.resolve({}),
-      wantStocks ? fetchStocksBySkus(skus) : Promise.resolve({ stocks: {} }),
-      wantPrices ? fetchPricesBySkus(skus) : Promise.resolve({ prices: {} }),
-    ]);
-    const stocksMap = stockRes?.stocks || {};
-    const pricesMap = priceRes?.prices || {};
+    const by = withAuthors ? await attachAuthors(r.items) : {};
 
     const items = r.items.map((x) => {
       const group = ownerPath(x.url);
-      const skuKey = String(x.sku || '');
-      const stockVal = x.stock !== undefined ? x.stock : (stocksMap[skuKey] !== undefined ? stocksMap[skuKey] : null);
-      const priceVal = r.price_filtered ? x.price : (pricesMap[skuKey] !== undefined ? pricesMap[skuKey] : (x.price > 0 ? x.price : null));
       const out = Object.assign({}, x, {
-        stock: stockVal,
-        price: priceVal,
+        stock: x.stock !== undefined ? x.stock : null,
+        price: x.price > 0 ? x.price : null,
         post_url: 'https://vk.com/' + x.url,
         group_url: group ? 'https://vk.com/' + group : null,
         ozon_url: ozonUrl(x),

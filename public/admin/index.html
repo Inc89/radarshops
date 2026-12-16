@@ -118,7 +118,7 @@ body:not(.locked) #login-screen,body.locked .top .nav-in{display:none!important}
   </section>
 </div>
 <div class="card">
-  <h2>Интеграция MPSTATS (Live-остатки на карточках)</h2>
+  <h2>Интеграция MPSTATS (Суточное обновление остатков и цен в БД)</h2>
   <div id="mp-status-box" style="padding:10px 12px;border-radius:8px;border:1px solid var(--border);margin-bottom:12px;font-size:14px">Загрузка статуса...</div>
   <div class="row" style="margin-bottom:10px">
     <textarea id="mp-cookie-input" rows="3" placeholder="Вставьте содержимое JSON-файла кук целиком, строку mp_auth=... или сам JWT-токен" style="flex:1;padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-family:monospace;font-size:12px"></textarea>
@@ -171,13 +171,11 @@ body:not(.locked) #login-screen,body.locked .top .nav-in{display:none!important}
 - since: unix-секунды, только шопсы с last_ts &gt;= since
 - sku: точное совпадение артикула Ozon
 - url: точное совпадение wall-&lt;owner&gt;_&lt;post&gt;
-- stock_on: 1 — включить фильтр по live-остатку (отсекает товары без данных в MPSTATS)
-- min_stock: минимальный остаток шт. (например 50; автоматически включает фильтр stock_on=1)
-- price_on: 1 — включить фильтр по live-цене (&gt; 0 и &lt;= max_price)
-- max_price: максимальная цена в рублях (например 1000; автоматически включает фильтр price_on=1)
-- stocks: 1 (по умолчанию при per_page &lt;= 100) — live-остатки Ozon (FBO+FBS, поле stock); 0 — отключить
-- prices: 1 (по умолчанию при per_page &lt;= 40) — live-цена (pricesGraph.at(-1), поле price); 0 — отключить
-Ответ: { ok, total, page, per_page, items: [ все поля шопса + stock + price ] }
+- stock_on: 1 — включить фильтр по остатку (stock &gt;= min_stock, обновляется раз в сутки)
+- min_stock: минимальный остаток шт. (например 50; автоматически включает stock_on=1)
+- price_on: 1 — включить фильтр по цене (price &gt; 0 и &lt;= max_price, обновляется раз в сутки)
+- max_price: максимальная цена в рублях (например 1000; автоматически включает price_on=1)
+Ответ: { ok, total, page, per_page, items: [ все поля шопса, включая stock и price ] }
 
 3. GET /api/v1/groups
 Группы VK. Параметры:

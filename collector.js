@@ -343,6 +343,8 @@ async function runOnce() {
           chart_stage: prev?.chart_stage || ch.chart_stage || '',
           measures: (prev?.measures || 0) + 1,
           last_ts: now,
+          stock: prev?.stock ?? null,
+          stock_updated_at: prev?.stock_updated_at ?? 0,
         };
 
         byUrl.set(postUrl, shopObj);
