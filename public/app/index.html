@@ -438,9 +438,11 @@ async function fetchLiveStocks(list){
       const r=await fetch('/auth/api/stocks',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({skus:chunk}),signal:ctrl?ctrl.signal:undefined});
       if(!r.ok)throw new Error('HTTP '+r.status);
       const d=await r.json();
+      if(d.configured===false||d.authError)break;
       const map=d.stocks||{};
       chunk.forEach(s=>{
-        const val=map[s]!==undefined?map[s]:null;
+        if(map[s]===undefined)return;
+        const val=map[s];
         liveStocks[s]=val;
         document.querySelectorAll(`[data-stock-sku="${s}"]`).forEach(el=>{
           const isTd=el.tagName==='TD';
@@ -448,13 +450,12 @@ async function fetchLiveStocks(list){
           else{el.textContent=isTd?(val>=700?'700+':fmt(val)):`Остаток: ${val>=700?'700+':fmt(val)} шт.`;el.style.display=''}
         });
       });
-      if(d.configured===false||d.authError)break;
       if(i+5<skus.length)await new Promise(res=>setTimeout(res,150));
-    }catch{
+    }catch(e){
+      if(e&&e.name==='AbortError')return;
       chunk.forEach(s=>{
-        liveStocks[s]=null;
         document.querySelectorAll(`[data-stock-sku="${s}"]`).forEach(el=>{
-          const isTd=el.tagName==='TD';el.textContent=isTd?'—':'Остаток: нет данных';
+          const isTd=el.tagName==='TD';el.textContent=isTd?'—':'';
         });
       });
       break;
@@ -486,7 +487,9 @@ async function load(append){
   if(!append){
     if(activeCtrl)try{activeCtrl.abort()}catch(_){}
     if(stockCtrl)try{stockCtrl.abort()}catch(_){}
-    page=1;rest=[];restPage=0;restTotal=0;stockOffset=0;stockHasMore=false;writeHash();syncUI();$('count').textContent='Загрузка…';
+    page=1;rows=[];rest=[];restPage=0;restTotal=0;stockOffset=0;stockHasMore=false;
+    $('list').innerHTML='';$('more').innerHTML='';
+    writeHash();syncUI();$('count').textContent='Загрузка…';
   }else page++;
   const seq=++reqSeq;
   activeCtrl=typeof AbortController!=='undefined'?new AbortController():null;
