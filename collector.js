@@ -275,17 +275,16 @@ async function runOnce() {
       const lastUpdated = updatedAtMap.get(String(g.id)) || 0;
       const wall = await vk('wall.get', {
         owner_id: -g.id,
-        count: lastUpdated > 0 ? 10 : 30,
+        count: lastUpdated > 0 ? 20 : 30,
       });
       await sleep(450);
 
       for (const post of wall.items || []) {
-        if (lastUpdated > 0 && post.date <= lastUpdated) {
+        const age_h = Math.max(0.1, (now - post.date) / 3600);
+        if (age_h > 480) {
           if (post.is_pinned) continue;
           break;
         }
-        const age_h = Math.max(0.1, (now - post.date) / 3600);
-        if (age_h > 480) continue;
 
         const ozon = extractOzonSku(post.text, post.attachments);
         if (!ozon) continue;
