@@ -569,20 +569,27 @@
       const m = oz.href.match(/ozon\.ru\/product\/(?:[^/?]*-)?(\d{5,14})/i);
       if (m) return m[1];
     }
-    const href = card.getAttribute("href") || (card.closest("a") && card.closest("a").getAttribute("href")) || "";
+    const recLink = card.querySelector('a[href*="recommendationId="]') || card.closest('a[href*="recommendationId="]');
+    const href = (recLink && recLink.getAttribute("href")) || card.getAttribute("href") || "";
     const rm = href.match(/recommendationId=([^&]+)/i);
     if (rm && skuByRecId.has(rm[1])) return skuByRecId.get(rm[1]);
     const clean = String(titleText || "").replace(/\.\.\.|…/g, "").toLowerCase().replace(/\s+/g, " ").trim();
     if (!clean) return "";
     if (skuByName.has(clean)) return skuByName.get(clean);
-    if (clean.length >= 10) {
+    if (clean.length >= 8) {
       const pref = clean.slice(0, 18);
       if (skuByPrefix.has(pref)) return skuByPrefix.get(pref);
       for (const [k, v] of skuByName.entries()) {
-        if (k.startsWith(clean) || clean.startsWith(k.slice(0, 18))) return v;
+        if (k.startsWith(clean) || (k.length >= 10 && clean.startsWith(k.slice(0, 18)))) return v;
       }
     }
     return "";
+  }
+
+  function textWithoutEarn(el) {
+    const clone = el.cloneNode(true);
+    clone.querySelectorAll(".sr-earn").forEach((n) => n.remove());
+    return (clone.textContent || "").replace(/\s+/g, " ").trim();
   }
 
   function updateCardExtraRow(row, info, title, sku) {
@@ -590,7 +597,8 @@
     const shEl = row.querySelector(".sr-ex-shops");
     if (!info) {
       stEl.textContent = sku ? "Остаток: …" : "Остаток: —";
-      shEl.innerHTML = `📡 …`;
+      stEl.style.color = "#94a3b8";
+      shEl.innerHTML = sku ? `📡 …` : `📡 0 шопсов`;
       return;
     }
     if (info.stock === null || info.stock === undefined) {
@@ -614,22 +622,29 @@
 
   function enhanceCatalogCards() {
     if (!location.href.includes("ad-products")) return;
-    const candidates = [...document.querySelectorAll("div, span, p")].filter((el) => {
-      if (el.children.length > 1 || el.closest("#shopsradar-root")) return false;
-      const t = (el.textContent || "").trim();
-      return /^\d+(?:[.,]\d+)?%\s*с продажи$/i.test(t);
+    const rateRe = /^\d+(?:[.,]\d+)?%\s*с продажи$/i;
+    const allEls = [...document.querySelectorAll("div, span, p, h1, h2, h3, h4, h5, strong, b, a")];
+    const matched = allEls.filter((el) => {
+      if (el.closest("#shopsradar-root") || el.closest('[role="dialog"]')) return false;
+      const t = textWithoutEarn(el);
+      return rateRe.test(t);
     });
+    // Берём только самый внутренний элемент с текстом "X% с продажи"
+    const candidates = matched.filter((el) => !matched.some((other) => other !== el && el.contains(other)));
 
     const toFetch = [];
     for (const rateEl of candidates) {
       let card = rateEl.parentElement;
-      for (let i = 0; i < 4 && card; i++) {
-        if ((card.innerText || "").includes("₽") && card.clientHeight > 140) break;
+      for (let i = 0; i < 7 && card; i++) {
+        const txt = card.innerText || "";
+        const rateMatches = txt.match(/%\s*с продажи/gi);
+        if (txt.includes("₽") && card.clientHeight > 140 && (!rateMatches || rateMatches.length === 1)) break;
         card = card.parentElement;
       }
       if (!card || card.closest("#shopsradar-root")) continue;
 
-      const rateMatch = (rateEl.textContent || "").match(/(\d+(?:[.,]\d+)?)%/);
+      const rateText = textWithoutEarn(rateEl);
+      const rateMatch = rateText.match(/(\d+(?:[.,]\d+)?)%/);
       const rate = rateMatch ? parseFloat(rateMatch[1].replace(",", ".")) : 0;
       const cardText = card.innerText || "";
       const priceMatch = cardText.match(/(\d[\d\s\u00a0]*)\s*₽/);
@@ -637,22 +652,16 @@
 
       if (rate > 0 && price > 0) {
         const earn = Math.round((price * rate) / 100);
-        let earnEl = rateEl.parentElement.querySelector(".sr-earn");
+        let earnEl = rateEl.querySelector(".sr-earn");
         if (!earnEl) {
           earnEl = document.createElement("span");
           earnEl.className = "sr-earn";
-          earnEl.style.cssText = "margin-left:8px;padding:1px 7px;border-radius:6px;background:rgba(34,197,94,.16);color:#4ade80;font-size:12px;font-weight:700;white-space:nowrap";
-          rateEl.insertAdjacentElement("afterend", earnEl);
-          if (rateEl.parentElement) {
-            rateEl.parentElement.style.display = "flex";
-            rateEl.parentElement.style.alignItems = "center";
-            rateEl.parentElement.style.flexWrap = "wrap";
-          }
+          earnEl.style.cssText = "display:inline-block;margin-left:8px;padding:1px 7px;border-radius:6px;background:rgba(34,197,94,.16);color:#4ade80;font-size:12px;font-weight:700;white-space:nowrap;vertical-align:middle";
+          rateEl.appendChild(earnEl);
         }
         earnEl.textContent = `≈ ${num(earn)} ₽`;
       }
 
-      // Название товара — обычно следующий блок после блока с процентом
       const lines = cardText.split("\n").map((s) => s.trim()).filter((s) => s && !/с продажи|Вернём|≈\s*\d|Остаток:|шопс/i.test(s) && !/₽\s*·\s*Ozon/i.test(s));
       const title = lines[0] || "";
       const sku = resolveCardSku(card, title);
@@ -663,8 +672,13 @@
         extra.className = "sr-card-extra";
         extra.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:6px;padding-top:6px;border-top:1px solid rgba(255,255,255,.08);font-size:11.5px;line-height:1.2";
         extra.innerHTML = `<span class="sr-ex-stock" style="color:#94a3b8;white-space:nowrap">Остаток: …</span><button type="button" class="sr-ex-shops" style="border:none;cursor:pointer;border-radius:999px;padding:2px 8px;font-size:11px;font-weight:600;background:rgba(108,140,255,.16);color:#a9bbff;white-space:nowrap">📡 …</button>`;
-        const infoBox = rateEl.parentElement && rateEl.parentElement.parentElement ? rateEl.parentElement.parentElement : card;
-        infoBox.appendChild(extra);
+        const metaLine = [...card.querySelectorAll("div, span, p")].find((el) => /₽\s*·\s*Ozon/i.test((el.textContent || "").trim()) && el.children.length <= 2);
+        if (metaLine && metaLine.parentElement) {
+          metaLine.insertAdjacentElement("afterend", extra);
+        } else {
+          const infoBox = rateEl.parentElement && rateEl.parentElement.parentElement ? rateEl.parentElement.parentElement : card;
+          infoBox.appendChild(extra);
+        }
       }
 
       if (!sku) {
@@ -702,6 +716,7 @@
   // ---------- запуск ----------
   fab.onclick = () => setMode("mini");
   store.get(["mode"]).then(({ mode }) => setMode(mode === "fab" ? "fab" : "mini"));
+  window.postMessage({ source: "sr-catalog-pull" }, "*");
   // маленькое окно само обновляется раз в 10 минут
   setInterval(() => { if (!mini.hidden) renderMini(false); }, 10 * 60 * 1000);
   setInterval(updatePlanner, 1500);
