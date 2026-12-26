@@ -1,0 +1,96 @@
+const { send, sb, cors } = require('../../../lib/api');
+
+function readBody(req) {
+  let body = req.body;
+  if (typeof body === 'string') {
+    try { body = JSON.parse(body); } catch { body = {}; }
+  }
+  return body || {};
+}
+
+module.exports = async (req, res) => {
+  cors(res);
+  if (req.method === 'OPTIONS') {
+    res.statusCode = 204;
+    return res.end();
+  }
+
+  try {
+    const urlObj = new URL(req.url, 'http://localhost');
+    const isSync = req.method === 'POST' || urlObj.pathname.endsWith('/sync');
+
+    if (isSync) {
+      if (req.method !== 'POST') {
+        return send(res, 405, { ok: false, error: 'Method not allowed' });
+      }
+      const body = readBody(req);
+      const items = Array.isArray(body.items) ? body.items : [];
+      const acc = body.account || {};
+      const uid = 852186094;
+      const key = `ext_cabinet_${uid}`;
+      const nowSec = Math.floor(Date.now() / 1000);
+      const todayMsk = new Date(Date.now() + 3 * 3600 * 1000).toISOString().slice(0, 10);
+
+      let prevDays = [];
+      try {
+        const existing = await sb(`settings?key=eq.${key}&select=value&limit=1`);
+        if (Array.isArray(existing) && existing[0]?.value?.days) {
+          prevDays = Array.isArray(existing[0].value.days) ? existing[0].value.days : [];
+        }
+      } catch {}
+
+      let predicted = 0;
+      let orders = 0;
+      let clicks = 0;
+      for (const p of items) {
+        predicted += Number(p.predicted || 0);
+        orders += Number(p.orders || 0);
+        clicks += Number(p.clicks || 0);
+      }
+
+      const daysMap = new Map(prevDays.map((d) => [d.day, d]));
+      daysMap.set(todayMsk, { day: todayMsk, predicted: Math.round(predicted), orders, clicks });
+      const days = [...daysMap.values()].sort((a, b) => a.day.localeCompare(b.day)).slice(-60);
+
+      const value = {
+        uid,
+        ab_vkid: acc.vkid ? String(acc.vkid) : '',
+        ab_name: acc.name ? String(acc.name) : '',
+        ver: body.ver ? String(body.ver) : '',
+        last_sync: nowSec,
+        items,
+        days,
+      };
+
+      await sb('settings?on_conflict=key', {
+        method: 'POST',
+        headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+        body: { key, value, updated_at: new Date().toISOString() },
+      });
+
+      return send(res, 200, { ok: true, count: items.length, last: nowSec });
+    }
+
+    const uid = Number(urlObj.searchParams.get('uid') || 852186094);
+    const key = `ext_cabinet_${uid}`;
+    const rows = await sb(`settings?key=eq.${encodeURIComponent(key)}&select=value&limit=1`);
+    const val = Array.isArray(rows) && rows[0]?.value ? rows[0].value : null;
+
+    if (!val) {
+      return send(res, 200, { uid, sync: null, items: [], days: [] });
+    }
+
+    return send(res, 200, {
+      uid,
+      sync: {
+        ab_name: val.ab_name || '',
+        ab_vkid: val.ab_vkid || '',
+        last: val.last_sync || 0,
+      },
+      items: Array.isArray(val.items) ? val.items : [],
+      days: Array.isArray(val.days) ? val.days : [],
+    });
+  } catch (e) {
+    return send(res, 500, { ok: false, uid: 852186094, sync: null, items: [], days: [], error: e.message });
+  }
+};
