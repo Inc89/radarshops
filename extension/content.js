@@ -693,10 +693,20 @@
       const rate = rateMatch ? parseFloat(rateMatch[1].replace(",", ".")) : 0;
       const cardText = textWithoutEarn(card);
       const priceMatch = cardText.match(/(\d[\d\s\u00a0]*)\s*₽/);
-      const price = priceMatch ? parseInt(priceMatch[1].replace(/[\s\u00a0]/g, ""), 10) : 0;
+      const cardPrice = priceMatch ? parseInt(priceMatch[1].replace(/[\s\u00a0]/g, ""), 10) : 0;
 
-      if (rate > 0 && price > 0) {
-        const earn = Math.round((price * rate) / 100);
+      const lines = cardText.split("\n").map((s) => s.trim()).filter((s) => s && !/с продажи|Вернём|≈\s*\d|Остаток:|шопс/i.test(s) && !/₽\s*·\s*Ozon/i.test(s));
+      const title = lines.find((s) => s.length >= 8) || lines[0] || "";
+      const sku = resolveCardSku(card, title);
+      const cleanTitleKey = title.replace(/\.\.\.|…/g, "").toLowerCase().replace(/\s+/g, " ").trim().slice(0, 36);
+      const cacheKey = sku || (cleanTitleKey.length >= 6 ? `t:${cleanTitleKey}` : "");
+
+      const cachedInfo = cacheKey ? catalogDataCache.get(cacheKey) : null;
+      const ozonPrice = cachedInfo && Number(cachedInfo.price) > 0 ? Number(cachedInfo.price) : 0;
+      const effectivePrice = ozonPrice || cardPrice;
+
+      if (rate > 0 && effectivePrice > 0) {
+        const earn = Math.round((effectivePrice * rate) / 100);
         let earnEl = rateEl.querySelector(".sr-earn");
         if (!earnEl) {
           earnEl = document.createElement("span");
@@ -705,13 +715,10 @@
           rateEl.appendChild(earnEl);
         }
         earnEl.textContent = `≈ ${num(earn)} ₽`;
+        earnEl.title = ozonPrice
+          ? `От фактической цены на Ozon (MPSTATS): ${num(ozonPrice)} ₽`
+          : `От цены в карточке AdBlogger: ${num(cardPrice)} ₽`;
       }
-
-      const lines = cardText.split("\n").map((s) => s.trim()).filter((s) => s && !/с продажи|Вернём|≈\s*\d|Остаток:|шопс/i.test(s) && !/₽\s*·\s*Ozon/i.test(s));
-      const title = lines.find((s) => s.length >= 8) || lines[0] || "";
-      const sku = resolveCardSku(card, title);
-      const cleanTitleKey = title.replace(/\.\.\.|…/g, "").toLowerCase().replace(/\s+/g, " ").trim().slice(0, 36);
-      const cacheKey = sku || (cleanTitleKey.length >= 6 ? `t:${cleanTitleKey}` : "");
 
       let extra = card.querySelector(".sr-card-extra");
       if (!extra) {

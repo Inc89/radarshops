@@ -1,5 +1,5 @@
 const { send, sb, cors } = require('../../../lib/api');
-const { fetchStocksBySkus } = require('../../../lib/mpstats');
+const { fetchStocksBySkus, fetchPricesBySkus } = require('../../../lib/mpstats');
 
 function readBody(req) {
   let body = req.body;
@@ -27,12 +27,13 @@ module.exports = async (req, res) => {
       if (skus.length) {
         const inList = skus.map((s) => `"${s}"`).join(',');
         const rows = await sb(
-          `shops?select=url,sku,grp,members,views,sn,pot,date,title,stock&sku=in.(${encodeURIComponent(inList)})&order=pot.desc&limit=500`
+          `shops?select=url,sku,grp,members,views,sn,pot,date,title,stock,price&sku=in.(${encodeURIComponent(inList)})&order=pot.desc&limit=500`
         ).catch(() => []);
         for (const r of Array.isArray(rows) ? rows : []) {
           const k = String(r.sku || '');
-          if (!bySku[k]) bySku[k] = { stock: null, shops: [] };
+          if (!bySku[k]) bySku[k] = { stock: null, price: null, shops: [] };
           if (bySku[k].stock === null && r.stock !== null && r.stock !== undefined) bySku[k].stock = r.stock;
+          if (bySku[k].price === null && r.price !== null && r.price !== undefined && Number(r.price) > 0) bySku[k].price = Number(r.price);
           bySku[k].shops.push({
             url: r.url,
             grp: r.grp || '',
@@ -44,13 +45,19 @@ module.exports = async (req, res) => {
             title: r.title || '',
           });
         }
-        const needLive = skus.filter((s) => !bySku[s] || bySku[s].stock === null).slice(0, 20);
-        if (needLive.length) {
-          const stOut = await fetchStocksBySkus(needLive).catch(() => ({ stocks: {} }));
-          for (const s of needLive) {
-            if (!bySku[s]) bySku[s] = { stock: null, shops: [] };
-            if (stOut?.stocks?.[s] !== undefined) bySku[s].stock = stOut.stocks[s];
-          }
+        const needLive = skus.filter((s) => !bySku[s] || bySku[s].stock === null).slice(0, 15);
+        const needPrice = skus.filter((s) => !bySku[s] || bySku[s].price === null).slice(0, 15);
+        const [stOut, prOut] = await Promise.all([
+          needLive.length ? fetchStocksBySkus(needLive).catch(() => ({ stocks: {} })) : Promise.resolve({ stocks: {} }),
+          needPrice.length ? fetchPricesBySkus(needPrice).catch(() => ({ prices: {} })) : Promise.resolve({ prices: {} }),
+        ]);
+        for (const s of needLive) {
+          if (!bySku[s]) bySku[s] = { stock: null, price: null, shops: [] };
+          if (stOut?.stocks?.[s] !== undefined) bySku[s].stock = stOut.stocks[s];
+        }
+        for (const s of needPrice) {
+          if (!bySku[s]) bySku[s] = { stock: null, price: null, shops: [] };
+          if (prOut?.prices?.[s] !== undefined) bySku[s].price = prOut.prices[s];
         }
       }
       const results = {};
@@ -62,18 +69,20 @@ module.exports = async (req, res) => {
           results[key] = {
             sku: s,
             stock: bySku[s].stock,
+            price: bySku[s].price ?? null,
             shops_count: bySku[s].shops.length,
             shops: bySku[s].shops.slice(0, 25),
           };
         } else if (!s && item.title) {
           titleTasks.push({ key, title: String(item.title) });
         } else {
-          results[key] = { sku: s || '', stock: null, shops_count: 0, shops: [] };
+          results[key] = { sku: s || '', stock: null, price: null, shops_count: 0, shops: [] };
         }
       }
 
       if (titleTasks.length) {
         const extraSkus = [];
+        const extraPriceSkus = [];
         const matchedByKey = {};
         await Promise.all(
           titleTasks.slice(0, 25).map(async ({ key, title }) => {
@@ -81,20 +90,24 @@ module.exports = async (req, res) => {
             const words = clean.split(' ').filter((w) => w.length >= 3).slice(0, 2);
             const q = words.length ? words.join(' ') : clean.slice(0, 16);
             if (q.length < 4) {
-              results[key] = { sku: '', stock: null, shops_count: 0, shops: [] };
+              results[key] = { sku: '', stock: null, price: null, shops_count: 0, shops: [] };
               return;
             }
             const rows = await sb(
-              `shops?select=url,sku,grp,members,views,sn,pot,date,title,stock&title=ilike.*${encodeURIComponent(q)}*&order=pot.desc&limit=25`
+              `shops?select=url,sku,grp,members,views,sn,pot,date,title,stock,price&title=ilike.*${encodeURIComponent(q)}*&order=pot.desc&limit=25`
             ).catch(() => []);
             const arr = Array.isArray(rows) ? rows : [];
             const foundSku = (arr.find((r) => /^\d{5,14}$/.test(String(r.sku || ''))) || {}).sku || '';
             const foundStockRow = arr.find((r) => r.stock !== null && r.stock !== undefined);
             const foundStock = foundStockRow ? foundStockRow.stock : null;
+            const foundPriceRow = arr.find((r) => r.price !== null && r.price !== undefined && Number(r.price) > 0);
+            const foundPrice = foundPriceRow ? Number(foundPriceRow.price) : null;
             if (foundSku && foundStock === null) extraSkus.push(String(foundSku));
+            if (foundSku && foundPrice === null) extraPriceSkus.push(String(foundSku));
             matchedByKey[key] = {
               sku: foundSku ? String(foundSku) : '',
               stock: foundStock,
+              price: foundPrice,
               shops_count: arr.length,
               shops: arr.map((r) => ({
                 url: r.url,
@@ -109,12 +122,16 @@ module.exports = async (req, res) => {
             };
           })
         );
-        if (extraSkus.length) {
-          const stOut = await fetchStocksBySkus(extraSkus.slice(0, 15)).catch(() => ({ stocks: {} }));
-          for (const entry of Object.values(matchedByKey)) {
-            if (entry.sku && entry.stock === null && stOut?.stocks?.[entry.sku] !== undefined) {
-              entry.stock = stOut.stocks[entry.sku];
-            }
+        const [stOut, prOut] = await Promise.all([
+          extraSkus.length ? fetchStocksBySkus(extraSkus.slice(0, 15)).catch(() => ({ stocks: {} })) : Promise.resolve({ stocks: {} }),
+          extraPriceSkus.length ? fetchPricesBySkus(extraPriceSkus.slice(0, 15)).catch(() => ({ prices: {} })) : Promise.resolve({ prices: {} }),
+        ]);
+        for (const entry of Object.values(matchedByKey)) {
+          if (entry.sku && entry.stock === null && stOut?.stocks?.[entry.sku] !== undefined) {
+            entry.stock = stOut.stocks[entry.sku];
+          }
+          if (entry.sku && entry.price === null && prOut?.prices?.[entry.sku] !== undefined) {
+            entry.price = prOut.prices[entry.sku];
           }
         }
         Object.assign(results, matchedByKey);
