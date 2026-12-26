@@ -476,17 +476,62 @@
 
       if (stockCache.has(sku)) {
         formatStockBadge(badge, stockCache.get(sku));
-        continue;
+      } else {
+        formatStockBadge(badge, null);
+        if (!stockPending.has(sku)) {
+          stockPending.add(sku);
+          chrome.runtime.sendMessage({ type: "stock", sku }, (resp) => {
+            stockPending.delete(sku);
+            const data = (resp && resp.body) || { stock: null };
+            stockCache.set(sku, data);
+            document.querySelectorAll(`.sr-mp-stock[data-sku="${sku}"]`).forEach((b) => formatStockBadge(b, data));
+          });
+        }
       }
 
-      formatStockBadge(badge, null);
-      if (!stockPending.has(sku)) {
-        stockPending.add(sku);
-        chrome.runtime.sendMessage({ type: "stock", sku }, (resp) => {
-          stockPending.delete(sku);
-          const data = (resp && resp.body) || { stock: null };
-          stockCache.set(sku, data);
-          document.querySelectorAll(`.sr-mp-stock[data-sku="${sku}"]`).forEach((b) => formatStockBadge(b, data));
+      // Кнопка «📡 N шопсов» прямо в открытой карточке товара
+      let mShops = anchor.parentNode.querySelector(`.sr-mp-shops[data-sku="${sku}"]`);
+      if (!mShops) {
+        anchor.parentNode.querySelectorAll(".sr-mp-shops").forEach((b) => b.remove());
+        mShops = document.createElement("button");
+        mShops.type = "button";
+        mShops.className = "sr-mp-shops";
+        mShops.dataset.sku = sku;
+        mShops.style.cssText = "display:inline-flex;align-items:center;margin-left:8px;padding:2px 9px;border-radius:6px;border:none;cursor:pointer;font-size:12px;font-weight:600;vertical-align:middle;background:rgba(108,140,255,.18);color:#a9bbff";
+        mShops.textContent = "📡 …";
+        badge.insertAdjacentElement("afterend", mShops);
+      }
+      const modalTitleEl = root.querySelector("h1, h2, h3, [class*='Title'], [class*='title']");
+      const modalTitle = (modalTitleEl && modalTitleEl.textContent || "").trim();
+      if (modalTitle && modalTitle.length >= 6) {
+        const cleanM = modalTitle.toLowerCase().replace(/\s+/g, " ").trim();
+        skuByName.set(cleanM, sku);
+        skuByPrefix.set(cleanM.slice(0, 18), sku);
+      }
+      if (catalogDataCache.has(sku)) {
+        const info = catalogDataCache.get(sku);
+        const cnt = info.shops_count || 0;
+        mShops.textContent = `📡 ${cnt} ${cnt === 1 ? "шопс" : cnt >= 2 && cnt <= 4 ? "шопса" : "шопсов"}`;
+        mShops.onclick = (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          openCompetitorsPopup({ title: modalTitle || `SKU ${sku}`, sku, stock: info.stock, shops: info.shops || [] });
+        };
+      } else if (!catalogPending.has(sku)) {
+        catalogPending.add(sku);
+        chrome.runtime.sendMessage({ type: "catalog", payload: { items: [{ key: sku, sku, title: modalTitle }] } }, (resp) => {
+          catalogPending.delete(sku);
+          const info = (resp && resp.body && resp.body.results && resp.body.results[sku]) || { sku, stock: null, shops_count: 0, shops: [] };
+          catalogDataCache.set(sku, info);
+          document.querySelectorAll(`.sr-mp-shops[data-sku="${sku}"]`).forEach((btn) => {
+            const cnt = info.shops_count || 0;
+            btn.textContent = `📡 ${cnt} ${cnt === 1 ? "шопс" : cnt >= 2 && cnt <= 4 ? "шопса" : "шопсов"}`;
+            btn.onclick = (e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              openCompetitorsPopup({ title: modalTitle || `SKU ${sku}`, sku, stock: info.stock, shops: info.shops || [] });
+            };
+          });
         });
       }
     }
@@ -663,7 +708,7 @@
       }
 
       const lines = cardText.split("\n").map((s) => s.trim()).filter((s) => s && !/с продажи|Вернём|≈\s*\d|Остаток:|шопс/i.test(s) && !/₽\s*·\s*Ozon/i.test(s));
-      const title = lines[0] || "";
+      const title = lines.find((s) => s.length >= 8) || lines[0] || "";
       const sku = resolveCardSku(card, title);
       const cleanTitleKey = title.replace(/\.\.\.|…/g, "").toLowerCase().replace(/\s+/g, " ").trim().slice(0, 36);
       const cacheKey = sku || (cleanTitleKey.length >= 6 ? `t:${cleanTitleKey}` : "");
