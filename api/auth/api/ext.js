@@ -18,6 +18,59 @@ module.exports = async (req, res) => {
 
   try {
     const urlObj = new URL(req.url, 'http://localhost');
+    if (urlObj.pathname.endsWith('/catalog')) {
+      if (req.method !== 'POST') return send(res, 405, { ok: false, error: 'Method not allowed' });
+      const body = readBody(req);
+      const reqItems = (Array.isArray(body.items) ? body.items : []).slice(0, 40);
+      const skus = [...new Set(reqItems.map((x) => String(x.sku || '').trim()).filter((s) => /^\d{5,14}$/.test(s)))];
+      const bySku = {};
+      if (skus.length) {
+        const inList = skus.map((s) => `"${s}"`).join(',');
+        const rows = await sb(
+          `shops?select=url,sku,grp,members,views,sn,pot,date,title,stock&sku=in.(${encodeURIComponent(inList)})&order=pot.desc&limit=500`
+        ).catch(() => []);
+        for (const r of Array.isArray(rows) ? rows : []) {
+          const k = String(r.sku || '');
+          if (!bySku[k]) bySku[k] = { stock: null, shops: [] };
+          if (bySku[k].stock === null && r.stock !== null && r.stock !== undefined) bySku[k].stock = r.stock;
+          bySku[k].shops.push({
+            url: r.url,
+            grp: r.grp || '',
+            members: r.members || 0,
+            views: r.views || 0,
+            sn: r.sn || 0,
+            pot: r.pot || 0,
+            date: r.date || 0,
+            title: r.title || '',
+          });
+        }
+        const needLive = skus.filter((s) => !bySku[s] || bySku[s].stock === null).slice(0, 20);
+        if (needLive.length) {
+          const stOut = await fetchStocksBySkus(needLive).catch(() => ({ stocks: {} }));
+          for (const s of needLive) {
+            if (!bySku[s]) bySku[s] = { stock: null, shops: [] };
+            if (stOut?.stocks?.[s] !== undefined) bySku[s].stock = stOut.stocks[s];
+          }
+        }
+      }
+      const results = {};
+      for (const item of reqItems) {
+        const key = String(item.key || item.sku || '');
+        const s = String(item.sku || '').trim();
+        if (s && bySku[s]) {
+          results[key] = {
+            sku: s,
+            stock: bySku[s].stock,
+            shops_count: bySku[s].shops.length,
+            shops: bySku[s].shops.slice(0, 25),
+          };
+        } else {
+          results[key] = { sku: s || '', stock: null, shops_count: 0, shops: [] };
+        }
+      }
+      return send(res, 200, { ok: true, results });
+    }
+
     const stockSku = String(urlObj.searchParams.get('sku') || '').trim();
     if (urlObj.pathname.endsWith('/stock') || /^\d{5,14}$/.test(stockSku)) {
       if (!/^\d{5,14}$/.test(stockSku)) {

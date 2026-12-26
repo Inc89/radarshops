@@ -20,6 +20,16 @@ chrome.runtime.onMessage.addListener((m, sender, reply) => {
       .catch((e) => reply({ status: 0, body: { error: String(e && e.message || e) } }));
     return true;
   }
+  if (m.type === "catalog") {
+    fetch(SITE + "/auth/api/ext/catalog", {
+      method: "POST", credentials: "include",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(m.payload || {}),
+    })
+      .then(async (r) => reply({ status: r.status, body: await r.json().catch(() => ({})) }))
+      .catch((e) => reply({ status: 0, body: { error: String(e && e.message || e) } }));
+    return true;
+  }
   return false;
 });
 
