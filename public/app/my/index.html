@@ -22,10 +22,10 @@ function noData(own) {
   return `<div class="panel" style="padding:24px">
     <h2 style="margin:0 0 6px">${own ? "Подключите расширение «Шопс Радар»" : "Этот пользователь ещё не прислал статистику"}</h2>
     ${own ? `<p style="color:var(--muted);margin:0">Расширение собирает статистику из вашего кабинета VK AdBlogger и сохраняет её здесь: какие шопсы вы выложили, сколько каждый принёс, сколько шопсов осталось по каждой группе.</p>
-    <ol class="steps"><li><a href="${STORE_URL}" target="_blank" rel="noopener">Установите расширение из Chrome Web Store</a> (Chrome или Яндекс Браузер).</li>
-      <li>Откройте кабинет <a href="https://adblogger.vk.ru/app/author-placements" target="_blank" rel="noopener">adblogger.vk.ru</a>, справа внизу появится окно «Шопс Радар».</li>
-      <li>Нажмите в нём «Подключить». Статистика будет обновляться сама, пока открыт кабинет.</li></ol>
-    <p style="margin:16px 0 0"><a class="btn lg" href="${STORE_URL}" target="_blank" rel="noopener">Установить расширение</a></p>` : ""}
+    <ol class="steps"><li><a href="${STORE_URL}" download>Скачайте архив расширения (ZIP)</a> и распакуйте его в любую папку.</li>
+      <li>Откройте в Chrome/Яндекс.Браузере <code>chrome://extensions</code>, включите «Режим разработчика» и нажмите «Загрузить распакованное расширение» (выберите папку).</li>
+      <li>Откройте кабинет <a href="https://adblogger.vk.ru/app/author-placements" target="_blank" rel="noopener">adblogger.vk.ru</a>, справа внизу появится окно «Шопс Радар» — нажмите «Подключить».</li></ol>
+    <p style="margin:16px 0 0"><a class="btn lg" href="${STORE_URL}" download>Скачать расширение (.zip)</a></p>` : ""}
   </div>`;
 }
 

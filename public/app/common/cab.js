@@ -1,6 +1,6 @@
 "use strict";
 // Общее для личного кабинета (/app/my/) и админки (/app/admin/).
-const STORE_URL = "https://chromewebstore.google.com/detail/ekdknofpclepbeiemdiolgiifclhenjo";
+const STORE_URL = "/extension/radarshops-extension.zip";
 const $ = (id) => document.getElementById(id);
 // ссылка из данных пользователя — только https:// (защита от javascript:)
 const safeHref = (u) => (/^https:\/\/[\w.-]+(\/|$)/i.test(u || "") ? esc(u) : "#");
