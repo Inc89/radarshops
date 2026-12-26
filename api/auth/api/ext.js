@@ -54,6 +54,7 @@ module.exports = async (req, res) => {
         }
       }
       const results = {};
+      const titleTasks = [];
       for (const item of reqItems) {
         const key = String(item.key || item.sku || '');
         const s = String(item.sku || '').trim();
@@ -64,9 +65,59 @@ module.exports = async (req, res) => {
             shops_count: bySku[s].shops.length,
             shops: bySku[s].shops.slice(0, 25),
           };
+        } else if (!s && item.title) {
+          titleTasks.push({ key, title: String(item.title) });
         } else {
           results[key] = { sku: s || '', stock: null, shops_count: 0, shops: [] };
         }
+      }
+
+      if (titleTasks.length) {
+        const extraSkus = [];
+        const matchedByKey = {};
+        await Promise.all(
+          titleTasks.slice(0, 25).map(async ({ key, title }) => {
+            const clean = title.replace(/\.\.\.|…/g, '').replace(/[^\p{L}\p{N}\s-]/gu, ' ').replace(/\s+/g, ' ').trim();
+            const words = clean.split(' ').filter((w) => w.length >= 3).slice(0, 2);
+            const q = words.length ? words.join(' ') : clean.slice(0, 16);
+            if (q.length < 4) {
+              results[key] = { sku: '', stock: null, shops_count: 0, shops: [] };
+              return;
+            }
+            const rows = await sb(
+              `shops?select=url,sku,grp,members,views,sn,pot,date,title,stock&title=ilike.*${encodeURIComponent(q)}*&order=pot.desc&limit=25`
+            ).catch(() => []);
+            const arr = Array.isArray(rows) ? rows : [];
+            const foundSku = (arr.find((r) => /^\d{5,14}$/.test(String(r.sku || ''))) || {}).sku || '';
+            const foundStockRow = arr.find((r) => r.stock !== null && r.stock !== undefined);
+            const foundStock = foundStockRow ? foundStockRow.stock : null;
+            if (foundSku && foundStock === null) extraSkus.push(String(foundSku));
+            matchedByKey[key] = {
+              sku: foundSku ? String(foundSku) : '',
+              stock: foundStock,
+              shops_count: arr.length,
+              shops: arr.map((r) => ({
+                url: r.url,
+                grp: r.grp || '',
+                members: r.members || 0,
+                views: r.views || 0,
+                sn: r.sn || 0,
+                pot: r.pot || 0,
+                date: r.date || 0,
+                title: r.title || '',
+              })),
+            };
+          })
+        );
+        if (extraSkus.length) {
+          const stOut = await fetchStocksBySkus(extraSkus.slice(0, 15)).catch(() => ({ stocks: {} }));
+          for (const entry of Object.values(matchedByKey)) {
+            if (entry.sku && entry.stock === null && stOut?.stocks?.[entry.sku] !== undefined) {
+              entry.stock = stOut.stocks[entry.sku];
+            }
+          }
+        }
+        Object.assign(results, matchedByKey);
       }
       return send(res, 200, { ok: true, results });
     }

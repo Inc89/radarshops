@@ -10,15 +10,19 @@
       for (const item of obj) extractProducts(item, out);
       return out;
     }
-    const name = obj.name || obj.title || obj.productName || obj.offerName || '';
-    const extUrl = obj.externalURL || obj.externalUrl || obj.ozonUrl || obj.productUrl || obj.url || obj.link || '';
-    let sku = obj.sku || obj.externalId || obj.ozonId || obj.productSku || obj.nmId || '';
-    if (!/^\d{5,14}$/.test(String(sku)) && typeof extUrl === 'string') {
-      const m = extUrl.match(/ozon\.ru\/product\/(?:[^/?]*-)?(\d{5,14})/i);
-      if (m) sku = m[1];
+    const name = obj.name || obj.title || obj.productName || obj.offerName || obj.product_name || '';
+    let sku = obj.sku || obj.externalId || obj.external_id || obj.ozonId || obj.ozon_id || obj.productSku || obj.product_sku || obj.article || obj.itemId || obj.item_id || '';
+    if (!/^\d{5,14}$/.test(String(sku))) {
+      sku = '';
+      for (const val of Object.values(obj)) {
+        if (typeof val === 'string' && val.includes('ozon.ru')) {
+          const m = val.match(/ozon\.ru\/product\/(?:[^/?]*-)?(\d{5,14})/i);
+          if (m) { sku = m[1]; break; }
+        }
+      }
     }
     if (name && /^\d{5,14}$/.test(String(sku))) {
-      const recId = String(obj.recommendationId || obj.id || obj.uuid || '');
+      const recId = String(obj.recommendationId || obj.recommendation_id || obj.id || obj.uuid || '');
       const item = { name: String(name).trim(), sku: String(sku), recId };
       out.push(item);
       seen.set(`${item.sku}:${item.name}`, item);
@@ -35,6 +39,12 @@
     }
   }
 
+  function shouldInspect(url) {
+    if (!url || typeof url !== 'string') return true;
+    if (url.includes('radarshops-live.vercel.app')) return false;
+    return !/\.(?:png|jpg|jpeg|webp|svg|css|js|woff2?|mp4)(?:\?|$)/i.test(url);
+  }
+
   window.addEventListener('message', (ev) => {
     if (ev.data && ev.data.source === 'sr-catalog-pull' && seen.size) {
       emit([...seen.values()]);
@@ -47,7 +57,7 @@
       const res = await origFetch.apply(this, args);
       try {
         const url = typeof args[0] === 'string' ? args[0] : (args[0] && args[0].url) || '';
-        if (url.includes('/api/') || url.includes('/method/') || url.includes('ad-products') || url.includes('catalog')) {
+        if (shouldInspect(url)) {
           res.clone().json().then((json) => emit(extractProducts(json))).catch(() => {});
         }
       } catch {}
@@ -64,8 +74,7 @@
   XMLHttpRequest.prototype.send = function (...args) {
     this.addEventListener('load', function () {
       try {
-        const u = this.__srUrl || '';
-        if ((u.includes('/api/') || u.includes('/method/') || u.includes('ad-products') || u.includes('catalog')) && this.responseText) {
+        if (shouldInspect(this.__srUrl) && this.responseText && this.responseText[0] === '{' || (this.responseText && this.responseText[0] === '[')) {
           emit(extractProducts(JSON.parse(this.responseText)));
         }
       } catch {}

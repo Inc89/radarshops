@@ -646,7 +646,7 @@
       const rateText = textWithoutEarn(rateEl);
       const rateMatch = rateText.match(/(\d+(?:[.,]\d+)?)%/);
       const rate = rateMatch ? parseFloat(rateMatch[1].replace(",", ".")) : 0;
-      const cardText = card.innerText || "";
+      const cardText = textWithoutEarn(card);
       const priceMatch = cardText.match(/(\d[\d\s\u00a0]*)\s*₽/);
       const price = priceMatch ? parseInt(priceMatch[1].replace(/[\s\u00a0]/g, ""), 10) : 0;
 
@@ -665,6 +665,8 @@
       const lines = cardText.split("\n").map((s) => s.trim()).filter((s) => s && !/с продажи|Вернём|≈\s*\d|Остаток:|шопс/i.test(s) && !/₽\s*·\s*Ozon/i.test(s));
       const title = lines[0] || "";
       const sku = resolveCardSku(card, title);
+      const cleanTitleKey = title.replace(/\.\.\.|…/g, "").toLowerCase().replace(/\s+/g, " ").trim().slice(0, 36);
+      const cacheKey = sku || (cleanTitleKey.length >= 6 ? `t:${cleanTitleKey}` : "");
 
       let extra = card.querySelector(".sr-card-extra");
       if (!extra) {
@@ -681,18 +683,18 @@
         }
       }
 
-      if (!sku) {
+      if (!cacheKey) {
         updateCardExtraRow(extra, null, title, "");
         continue;
       }
-      extra.dataset.sku = sku;
-      if (catalogDataCache.has(sku)) {
-        updateCardExtraRow(extra, catalogDataCache.get(sku), title, sku);
+      extra.dataset.srKey = cacheKey;
+      if (catalogDataCache.has(cacheKey)) {
+        updateCardExtraRow(extra, catalogDataCache.get(cacheKey), title, sku);
       } else {
-        updateCardExtraRow(extra, null, title, sku);
-        if (!catalogPending.has(sku)) {
-          catalogPending.add(sku);
-          toFetch.push({ key: sku, sku, title });
+        updateCardExtraRow(extra, null, title, cacheKey);
+        if (!catalogPending.has(cacheKey)) {
+          catalogPending.add(cacheKey);
+          toFetch.push({ key: cacheKey, sku, title });
         }
       }
     }
@@ -704,9 +706,9 @@
         for (const reqIt of chunk) {
           catalogPending.delete(reqIt.key);
           const info = resMap[reqIt.key] || { sku: reqIt.sku, stock: null, shops_count: 0, shops: [] };
-          catalogDataCache.set(reqIt.sku, info);
-          document.querySelectorAll(`.sr-card-extra[data-sku="${reqIt.sku}"]`).forEach((row) => {
-            updateCardExtraRow(row, info, reqIt.title, reqIt.sku);
+          catalogDataCache.set(reqIt.key, info);
+          document.querySelectorAll(`.sr-card-extra`).forEach((row) => {
+            if (row.dataset.srKey === reqIt.key) updateCardExtraRow(row, info, reqIt.title, info.sku || reqIt.sku);
           });
         }
       });
