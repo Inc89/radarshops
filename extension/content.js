@@ -374,10 +374,116 @@
     }
   }
 
+  // ---------- фактический остаток MPSTATS в карточке товара ----------
+  const stockCache = new Map();
+  const stockPending = new Set();
+
+  function formatStockBadge(badge, res) {
+    badge.style.display = "inline-flex";
+    badge.style.alignItems = "center";
+    badge.style.marginLeft = "10px";
+    badge.style.padding = "2px 8px";
+    badge.style.borderRadius = "6px";
+    badge.style.fontSize = "12px";
+    badge.style.fontWeight = "600";
+    badge.style.verticalAlign = "middle";
+    if (!res) {
+      badge.style.background = "rgba(108,140,255,.16)";
+      badge.style.color = "#839dff";
+      badge.textContent = "Факт. остаток: …";
+      return;
+    }
+    if (res.authError) {
+      badge.style.background = "rgba(244,63,94,.16)";
+      badge.style.color = "#fda4af";
+      badge.textContent = "Факт. остаток: обновите куку MPSTATS";
+      return;
+    }
+    if (res.stock === null || res.stock === undefined) {
+      badge.style.background = "rgba(148,163,184,.16)";
+      badge.style.color = "#94a3b8";
+      badge.textContent = "Факт. остаток: нет данных";
+      return;
+    }
+    badge.style.background = "rgba(34,197,94,.18)";
+    badge.style.color = "#4ade80";
+    const n = Number(res.stock);
+    badge.textContent = `Факт. остаток (MPSTATS): ${n >= 700 ? "700+" : n} шт.`;
+  }
+
+  function findSkuInRoot(root) {
+    const ozLink = root.querySelector('a[href*="ozon.ru/product/"]');
+    if (ozLink) {
+      const m = ozLink.href.match(/ozon\.ru\/product\/(?:[^/?]*-)?(\d{5,14})/i);
+      if (m) return m[1];
+    }
+    const text = root.innerText || "";
+    const m = text.match(/\bSKU\s*[:#]?\s*(\d{5,14})\b/i);
+    return m ? m[1] : "";
+  }
+
+  function findStockAnchor(root) {
+    const all = root.querySelectorAll("span, div, p");
+    let best = null;
+    for (const el of all) {
+      if (el.closest(".sr-mp-stock")) continue;
+      const t = (el.textContent || "").trim();
+      if (/^В наличии\s+\S+/i.test(t) && t.length < 40) {
+        best = el;
+      }
+    }
+    if (best) return best;
+    return root.querySelector('a[href*="ozon.ru/product/"]');
+  }
+
+  function injectCardMpstatsStock() {
+    if (!location.href.includes("ad-products")) return;
+    const roots = [...document.querySelectorAll('[role="dialog"], [class*="Modal"], [class*="modal"]')];
+    if (!roots.length) roots.push(document.body);
+
+    for (const root of roots) {
+      const sku = findSkuInRoot(root);
+      if (!sku) continue;
+      const anchor = findStockAnchor(root);
+      if (!anchor || !anchor.parentNode) continue;
+
+      let badge = anchor.parentNode.querySelector(`.sr-mp-stock[data-sku="${sku}"]`);
+      if (!badge) {
+        anchor.parentNode.querySelectorAll(".sr-mp-stock").forEach((b) => b.remove());
+        badge = document.createElement("span");
+        badge.className = "sr-mp-stock";
+        badge.dataset.sku = sku;
+        anchor.insertAdjacentElement("afterend", badge);
+      }
+
+      if (stockCache.has(sku)) {
+        formatStockBadge(badge, stockCache.get(sku));
+        continue;
+      }
+
+      formatStockBadge(badge, null);
+      if (!stockPending.has(sku)) {
+        stockPending.add(sku);
+        chrome.runtime.sendMessage({ type: "stock", sku }, (resp) => {
+          stockPending.delete(sku);
+          const data = (resp && resp.body) || { stock: null };
+          stockCache.set(sku, data);
+          document.querySelectorAll(`.sr-mp-stock[data-sku="${sku}"]`).forEach((b) => formatStockBadge(b, data));
+        });
+      }
+    }
+  }
+
   // ---------- запуск ----------
   fab.onclick = () => setMode("mini");
   store.get(["mode"]).then(({ mode }) => setMode(mode === "fab" ? "fab" : "mini"));
   // маленькое окно само обновляется раз в 10 минут
   setInterval(() => { if (!mini.hidden) renderMini(false); }, 10 * 60 * 1000);
   setInterval(updatePlanner, 1500);
+  setInterval(injectCardMpstatsStock, 1000);
+  let mpTimer = null;
+  new MutationObserver(() => {
+    clearTimeout(mpTimer);
+    mpTimer = setTimeout(injectCardMpstatsStock, 200);
+  }).observe(document.documentElement, { childList: true, subtree: true });
 })();

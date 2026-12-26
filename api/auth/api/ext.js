@@ -1,4 +1,5 @@
 const { send, sb, cors } = require('../../../lib/api');
+const { fetchStocksBySkus } = require('../../../lib/mpstats');
 
 function readBody(req) {
   let body = req.body;
@@ -17,6 +18,21 @@ module.exports = async (req, res) => {
 
   try {
     const urlObj = new URL(req.url, 'http://localhost');
+    const stockSku = String(urlObj.searchParams.get('sku') || '').trim();
+    if (urlObj.pathname.endsWith('/stock') || /^\d{5,14}$/.test(stockSku)) {
+      if (!/^\d{5,14}$/.test(stockSku)) {
+        return send(res, 400, { ok: false, error: 'Invalid sku' });
+      }
+      const stOut = await fetchStocksBySkus([stockSku]);
+      const val = stOut?.stocks?.[stockSku] !== undefined ? stOut.stocks[stockSku] : null;
+      return send(res, 200, {
+        ok: !!stOut.ok,
+        sku: stockSku,
+        stock: val,
+        authError: !!stOut.authError,
+      });
+    }
+
     const isSync = req.method === 'POST' || urlObj.pathname.endsWith('/sync');
 
     if (isSync) {

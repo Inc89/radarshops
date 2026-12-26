@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Шопс Радар",
   "short_name": "Шопс Радар",
-  "version": "1.2.2",
+  "version": "1.2.3",
   "homepage_url": "https://radarshops-live.vercel.app/app/my/",
   "description": "Статистика шопсов VK AdBlogger: доход, клики, заказы, заявки по пабликам и синхронизация с кабинетом radarshops-live.vercel.app",
   "icons": {

@@ -3,15 +3,24 @@
 const SITE = "https://radarshops-live.vercel.app";
 
 chrome.runtime.onMessage.addListener((m, sender, reply) => {
-  if (!m || m.type !== "sync") return false;
-  fetch(SITE + "/auth/api/ext/sync", {
-    method: "POST", credentials: "include",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(m.payload),
-  })
-    .then(async (r) => reply({ status: r.status, body: await r.json().catch(() => ({})) }))
-    .catch((e) => reply({ status: 0, body: { error: String(e && e.message || e) } }));
-  return true; // ответ придёт асинхронно
+  if (!m) return false;
+  if (m.type === "sync") {
+    fetch(SITE + "/auth/api/ext/sync", {
+      method: "POST", credentials: "include",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(m.payload),
+    })
+      .then(async (r) => reply({ status: r.status, body: await r.json().catch(() => ({})) }))
+      .catch((e) => reply({ status: 0, body: { error: String(e && e.message || e) } }));
+    return true;
+  }
+  if (m.type === "stock" && m.sku) {
+    fetch(SITE + "/auth/api/ext/stock?sku=" + encodeURIComponent(m.sku), { credentials: "include" })
+      .then(async (r) => reply({ status: r.status, body: await r.json().catch(() => ({})) }))
+      .catch((e) => reply({ status: 0, body: { error: String(e && e.message || e) } }));
+    return true;
+  }
+  return false;
 });
 
 chrome.runtime.onMessage.addListener((m) => {
