@@ -24,13 +24,15 @@ button,input,select{font:inherit;color:inherit}
 [hidden]{display:none!important}
 
 /* Layout */
-.layout{display:grid;grid-template-columns:236px minmax(0,1fr);min-height:100vh}
+.layout{display:grid;grid-template-columns:244px minmax(0,1fr);min-height:100vh}
 .sidebar{position:sticky;top:0;height:100vh;background:var(--side);border-right:1px solid var(--line);display:flex;flex-direction:column;padding:16px 12px;gap:6px;z-index:30}
-.brand{display:flex;align-items:center;gap:10px;padding:6px 10px 14px;font-weight:800;font-size:16px;color:#fff;letter-spacing:-.2px}
-.brand img{width:30px;height:30px;border-radius:8px;flex:none}
-.brand .badge{font-size:10px;font-weight:700;padding:2px 7px;border-radius:999px;background:rgba(56,189,248,.14);color:#7dd3fc;margin-left:auto}
+.brand{display:flex;align-items:center;gap:8px;padding:6px 8px 14px;font-weight:800;font-size:15px;color:#fff;letter-spacing:-.2px;white-space:nowrap;text-decoration:none!important}
+.brand img{width:28px;height:28px;border-radius:8px;flex:none}
+.brand .badge{font-size:10px;font-weight:700;padding:2px 6px;border-radius:999px;background:rgba(56,189,248,.14);color:#7dd3fc;margin-left:auto}
 .nav{display:flex;flex-direction:column;gap:3px;flex:1;overflow:auto}
-.nav a,.nav button{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:10px;border:0;background:none;color:var(--muted);font-weight:500;cursor:pointer;text-align:left;transition:.15s}
+.nav a,.nav button{display:flex;align-items:center;gap:11px;padding:9px 12px;border-radius:10px;border:0;background:none;color:var(--muted);font-weight:500;cursor:pointer;text-align:left;transition:.15s;white-space:nowrap}
+.nav svg{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;opacity:.85}
+.nav a.on svg{opacity:1}
 .nav a:hover,.nav button:hover{background:rgba(255,255,255,.04);color:var(--ink);text-decoration:none}
 .nav a.on,.nav button.on{background:rgba(245,183,0,.13);color:#fbbf24;font-weight:600}
 .nav .pill-new{margin-left:auto;font-size:10px;padding:1px 7px;border-radius:999px;background:rgba(59,130,246,.18);color:#93c5fd}
@@ -196,13 +198,13 @@ button,input,select{font:inherit;color:inherit}
       <span class="badge">PRO</span>
     </a>
     <nav class="nav" id="nav">
-      <a href="#/today" data-route="today">📊 Сегодня</a>
-      <a href="#/shops" data-route="shops">🔥 Шопсы</a>
-      <a href="#/products" data-route="products">📦 Товары</a>
-      <a href="#/my" data-route="my">💼 Мои шопсы <span class="pill-new">AdBlogger</span></a>
-      <a href="#/favorites" data-route="favorites">❤️ Избранное</a>
-      <a href="#/profile" data-route="profile">⚙️ Профиль и Расширение</a>
-      <a href="/admin/" target="_blank">🔑 API и Админка ↗</a>
+      <a href="#/today" data-route="today"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="3"/><path d="M16 2v4M8 2v4M3 10h18M8 14h.01M12 14h.01M16 14h.01"/></svg>Сегодня</a>
+      <a href="#/shops" data-route="shops"><svg viewBox="0 0 24 24"><path d="M6 7h12l1 13H5L6 7z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg>Шопсы</a>
+      <a href="#/products" data-route="products"><svg viewBox="0 0 24 24"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><circle cx="7" cy="7" r="1.5"/></svg>Товары</a>
+      <a href="#/my" data-route="my"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 16V8h3.5a2.5 2.5 0 0 1 0 5H9.5M8 15h5"/></svg>Мои шопсы<span class="pill-new">новое</span></a>
+      <a href="#/favorites" data-route="favorites"><svg viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78L12 21.23l8.84-8.84a5.5 5.5 0 0 0 0-7.78z"/></svg>Избранное</a>
+      <a href="#/profile" data-route="profile"><svg viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>Профиль</a>
+      <a href="/admin/" target="_blank"><svg viewBox="0 0 24 24"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>API и Админка ↗</a>
     </nav>
     <div class="side-foot">
       <div class="side-stat" id="sideStat">Загрузка базы…</div>
