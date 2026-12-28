@@ -148,6 +148,32 @@ button,input,select{font:inherit;color:inherit}
 .switch-row{display:flex;align-items:center;justify-content:space-between;padding:4px 0;font-size:13px}
 .switch-row input{width:18px;height:18px;accent-color:var(--acc)}
 
+/* My Shops SEOGANT UI */
+.notice-bar{display:flex;align-items:center;gap:10px;padding:12px 16px;border-radius:12px;background:var(--card);border:1px solid var(--line);font-size:13px;color:#cbd5e1;margin-bottom:18px;flex-wrap:wrap}
+.notice-bar .ico{width:20px;height:20px;border-radius:999px;border:1.5px solid #fbbf24;color:#fbbf24;display:grid;place-items:center;font-size:12px;font-weight:700;flex:none}
+.subtabs{display:flex;gap:22px;border-bottom:1px solid var(--line);margin-bottom:16px;overflow:auto}
+.subtab{padding:10px 2px;border:0;background:none;color:var(--muted);font-weight:600;font-size:14px;cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
+.subtab:hover{color:#fff}
+.subtab.on{color:#fff;border-bottom-color:#f5b700}
+.subtab span{color:var(--muted);font-size:12.5px;font-weight:500}
+.seg-row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:16px}
+.seg-box{display:inline-flex;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px;gap:2px;flex-wrap:wrap}
+.seg-btn{height:32px;padding:0 13px;border-radius:9px;border:0;background:none;color:var(--muted);font-size:13px;font-weight:600;cursor:pointer;transition:.15s}
+.seg-btn:hover{color:#fff}
+.seg-btn.on{background:#232c44;color:#fff}
+.my-chart-box{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px 20px;margin-bottom:16px}
+.my-bars{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px;align-items:end;height:150px;margin-top:16px;padding-top:10px;border-bottom:1px solid var(--line)}
+.my-bar-col{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:6px}
+.my-bar{width:64%;max-width:48px;min-height:3px;border-radius:6px 6px 0 0;background:var(--grad);transition:.2s}
+.my-bar-lbl{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px;padding-top:10px;text-align:center;font-size:12px;color:var(--muted)}
+.my-bar-lbl b{display:block;color:#fff;font-weight:700}
+.my-bar-lbl .today b{color:#fbbf24}
+.tbl-wrap{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;overflow:auto}
+.tbl{width:100%;border-collapse:collapse;font-size:13px}
+.tbl th{text-align:left;color:var(--muted);font-weight:600;padding:9px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+.tbl td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
+.tbl tr:last-child td{border-bottom:0}
+
 @media(max-width:1160px){.today-grid,.detail-grid,.grid.prod-grid{grid-template-columns:1fr 1fr}}
 @media(max-width:960px){.grid,.grid.prod-grid{grid-template-columns:1fr}}
 @media(max-width:860px){
@@ -303,6 +329,7 @@ const state = {
   shopsOffset: 0,
   prodFilter: { q: "", sort: "potential", day: 0, only_stock: false },
   prodList: [],
+  my: { tab: "overview", period: "7d", mode: "gain", chartMode: "daily", from: "", to: "", showDates: false, q: "", grp: "", status: "" },
 };
 
 async function api(url, opts) {
@@ -702,7 +729,7 @@ async function renderShopDetail(shopUrl) {
             <button class="btn sec sm" id="toggleTblBtn">Таблица по часам</button>
           </div>
           <svg class="svg-chart" viewBox="0 0 600 170" preserveAspectRatio="none">
-            <polyline fill="none" stroke="#6c8cff" stroke-width="3" points="${pts}"/>
+            <polyline fill="none" stroke="#f5b700" stroke-width="3" points="${pts}"/>
           </svg>
           <div id="seriesTbl" hidden style="margin-top:10px;max-height:220px;overflow:auto;font-size:12.5px">
             ${series.map((p) => `<div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--line)"><span>${new Date(p.ts * 1000).toLocaleString("ru-RU")}</span><b class="num">${num(p.views)}</b></div>`).join("")}
@@ -732,35 +759,247 @@ async function renderShopDetail(shopUrl) {
   $("toggleTblBtn").onclick = () => { $("seriesTbl").hidden = !$("seriesTbl").hidden; };
 }
 
-async function renderMy() {
+let myCached = null;
+async function renderMy(forceFetch = false) {
   $("pageTitle").textContent = "Мои шопсы";
-  $("view").innerHTML = `<div class="panel" style="padding:24px;color:var(--muted)">Загружаю статистику AdBlogger…</div>`;
-  const d = await api("/auth/api/ext/me");
-  const items = d.items || [];
-  const predicted = items.reduce((a, x) => a + Number(x.predicted || 0), 0);
-  const accrued = items.reduce((a, x) => a + Number(x.accrued || 0), 0);
-  const views = items.reduce((a, x) => a + Number(x.views || 0), 0);
-  const orders = items.reduce((a, x) => a + Number(x.orders || 0), 0);
-  const clicks = items.reduce((a, x) => a + Number(x.clicks || 0), 0);
-  const rpm = views > 0 ? Math.round((predicted / views) * 1000) : 0;
+  if (!myCached || forceFetch) {
+    $("view").innerHTML = `<div class="panel" style="padding:24px;color:var(--muted)">Загружаю статистику AdBlogger…</div>`;
+    myCached = await api("/auth/api/ext/me");
+  }
+  const d = myCached || { items: [], days: [], sync: null };
+  const allItems = Array.isArray(d.items) ? d.items : [];
+  const daysArr = Array.isArray(d.days) ? d.days : [];
+  const m = state.my;
+
+  // Фильтр по периоду и режиму (Прирост / Опубликованные)
+  const nowSec = Date.now() / 1000;
+  const periodDays = m.period === "today" ? 1 : m.period === "24h" ? 1 : m.period === "7d" ? 7 : m.period === "30d" ? 30 : 0;
+  const periodItems = allItems.filter((p) => {
+    if (m.mode === "published" && p.group !== "published" && p.group !== "done") return false;
+    const refTs = p.publishAt ? Date.parse(p.publishAt) / 1000 : (p.periodFrom ? Date.parse(p.periodFrom) / 1000 : 0);
+    if (!refTs || !Number.isFinite(refTs)) return m.period === "all" || m.period === "7d" || m.period === "30d";
+    if (m.period === "custom") {
+      if (m.from && refTs < Date.parse(m.from) / 1000) return false;
+      if (m.to && refTs > Date.parse(m.to) / 1000 + 86400) return false;
+      return true;
+    }
+    if (periodDays > 0) return nowSec - refTs <= periodDays * 86400;
+    return true;
+  });
+
+  // Группировка по группам (сообществам)
+  const thisMonthPrefix = new Date(Date.now() + 3 * 3600 * 1000).toISOString().slice(0, 7);
+  const byGrp = new Map();
+  for (const p of periodItems) {
+    const key = p.community || "Без группы";
+    if (!byGrp.has(key)) byGrp.set(key, { name: key, link: p.communityLink || "", published: 0, month: 0, active: 0, views: 0, clicks: 0, orders: 0, predicted: 0, accrued: 0, last: 0 });
+    const g = byGrp.get(key);
+    if (p.group === "published" || p.group === "done") g.published++;
+    if (p.group === "scheduled" || p.group === "moderation" || p.group === "toschedule" || p.group === "inwork") g.active++;
+    const dt = String(p.publishAt || p.periodFrom || "");
+    if (dt.startsWith(thisMonthPrefix) && (p.group === "published" || p.group === "scheduled" || p.group === "done")) g.month++;
+    g.views += Number(p.views || 0);
+    g.clicks += Number(p.clicks || 0);
+    g.orders += Number(p.orders || 0);
+    g.predicted += Number(p.predicted || 0);
+    g.accrued += Number(p.earned || p.accrued || 0);
+    const ts = p.publishAt ? Date.parse(p.publishAt) : 0;
+    if (ts > g.last) g.last = ts;
+  }
+  const groupsList = [...byGrp.values()].sort((a, b) => b.predicted - a.predicted || b.views - a.views);
+
+  // Группировка по товарам
+  const byProd = new Map();
+  for (const p of periodItems) {
+    const key = p.product || "Товар";
+    if (!byProd.has(key)) byProd.set(key, { name: key, ozon: p.ozon || "", thumb: p.thumb || "", price: p.price || 0, posts: 0, communities: new Set(), views: 0, clicks: 0, orders: 0, predicted: 0 });
+    const pr = byProd.get(key);
+    pr.posts++;
+    if (p.community) pr.communities.add(p.community);
+    pr.views += Number(p.views || 0);
+    pr.clicks += Number(p.clicks || 0);
+    pr.orders += Number(p.orders || 0);
+    pr.predicted += Number(p.predicted || 0);
+  }
+  const prodsList = [...byProd.values()].sort((a, b) => b.predicted - a.predicted || b.posts - a.posts);
+
+  // Итоги
+  const totalPred = periodItems.reduce((a, x) => a + Number(x.predicted || 0), 0);
+  const totalAccr = periodItems.reduce((a, x) => a + Number(x.earned || x.accrued || 0), 0);
+  const totalViews = periodItems.reduce((a, x) => a + Number(x.views || 0), 0);
+  const totalClicks = periodItems.reduce((a, x) => a + Number(x.clicks || 0), 0);
+  const totalOrders = periodItems.reduce((a, x) => a + Number(x.orders || 0), 0);
+  const crPct = totalClicks > 0 ? ((totalOrders / totalClicks) * 100).toFixed(1) : "0.0";
+  const rpm = totalViews > 0 ? Math.round((totalPred / totalViews) * 1000) : 0;
+
+  // Данные 7-дневного графика из d.days
+  const dayMap = new Map(daysArr.map((x) => [x.day, x]));
+  const last7 = [];
+  for (let i = 6; i >= 0; i--) {
+    const iso = new Date(Date.now() + 3 * 3600 * 1000 - i * 86400 * 1000).toISOString().slice(0, 10);
+    const rec = dayMap.get(iso) || { day: iso, predicted: 0, orders: 0, clicks: 0 };
+    last7.push({ ...rec, isToday: i === 0 });
+  }
+  // Для «Заработок по дням» считаем дневную дельту прогноза, для «Прогноз всего» — значение накопительно
+  const chartVals = last7.map((rec, i) => {
+    if (m.chartMode === "total") return Number(rec.predicted || 0);
+    const prev = i > 0 ? Number(last7[i - 1].predicted || 0) : 0;
+    return i > 0 ? Math.max(0, Number(rec.predicted || 0) - prev) : Number(rec.predicted || 0);
+  });
+  const maxBar = Math.max(1, ...chartVals);
+  const periodSum = m.chartMode === "total" ? (chartVals[chartVals.length - 1] || 0) : chartVals.reduce((a, b) => a + b, 0);
+
+  let tabBody = "";
+  if (m.tab === "overview") {
+    const topShops = [...periodItems].sort((a, b) => Number(b.predicted || 0) - Number(a.predicted || 0) || Number(b.views || 0) - Number(a.views || 0)).slice(0, 8);
+    tabBody = `
+      <div class="my-chart-box">
+        <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap">
+          <div>
+            <div class="seg-box" id="chartModeBox">
+              <button type="button" class="seg-btn ${m.chartMode === "daily" ? "on" : ""}" data-cm="daily">Заработок по дням</button>
+              <button type="button" class="seg-btn ${m.chartMode === "total" ? "on" : ""}" data-cm="total">Прогноз всего</button>
+            </div>
+            <div style="font-size:12.5px;color:var(--muted);margin-top:8px">${m.chartMode === "daily" ? "доход с новых заказов, дни по МСК" : "общий накопленный прогноз дохода, дни по МСК"}</div>
+          </div>
+          <div style="text-align:right">
+            <div style="font-size:12px;color:var(--muted)">за 7 дн.</div>
+            <div style="font-size:20px;font-weight:800;color:#fff" class="num">${rub(periodSum)}</div>
+          </div>
+        </div>
+        <div class="my-bars">
+          ${chartVals.map((v, i) => {
+            const h = v > 0 ? Math.max(6, Math.round((v / maxBar) * 125)) : 2;
+            return `<div class="my-bar-col" title="${last7[i].day}: ${rub(v)}"><div class="my-bar" style="height:${h}px;opacity:${v > 0 ? 1 : .2}"></div></div>`;
+          }).join("")}
+        </div>
+        <div class="my-bar-lbl">
+          ${chartVals.map((v, i) => `<div class="${last7[i].isToday ? "today" : ""}"><b class="num">${rub(v)}</b><span>${last7[i].day.slice(5).replace("-", ".")}</span></div>`).join("")}
+        </div>
+      </div>
+
+      <div class="kpis">
+        <div class="kpi-card"><div class="v num" style="color:#fbbf24">${rub(totalPred)}</div><div class="l">Прогноз дохода</div><div class="d" style="color:var(--muted)">начислено: ${rub(totalAccr)}</div></div>
+        <div class="kpi-card"><div class="v num">${num(totalOrders)}</div><div class="l">Заказов · ${num(totalClicks)} кликов</div><div class="d up">конверсия ${crPct}%</div></div>
+        <div class="kpi-card"><div class="v num">${rub(rpm)}</div><div class="l">Доход на 1 000 просмотров</div><div class="d" style="color:var(--muted)">${num(totalViews)} просмотров</div></div>
+        <div class="kpi-card"><div class="v num">${num(periodItems.length)}</div><div class="l">Заявок в выборке</div><div class="d" style="color:var(--muted)">${groupsList.length} групп · ${prodsList.length} товаров</div></div>
+      </div>
+
+      <div class="tbl-wrap">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+          <b>Самые доходные шопсы</b>
+          <a class="btn sec sm" href="/app/my/" target="_blank">Полный кабинет + CSV ↗</a>
+        </div>
+        <table class="tbl">
+          <thead><tr><th>Товар</th><th>Группа</th><th>Статус</th><th>Просмотры</th><th>Клики</th><th>Заказы</th><th>Прогноз</th></tr></thead>
+          <tbody>${topShops.length ? topShops.map((p) => `<tr><td><a href="https://adblogger.vk.ru${esc(p.card || "")}" target="_blank" rel="noopener">${esc(p.product)}</a></td><td style="color:var(--muted)">${esc(p.community)}</td><td>${esc(p.status)}</td><td class="num">${num(p.views)}</td><td class="num">${num(p.clicks)}</td><td class="num">${num(p.orders)}</td><td class="num" style="font-weight:700;color:#fbbf24">${rub(p.predicted)}</td></tr>`).join("") : `<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:18px">Пока нет заявок за выбранный период</td></tr>`}</tbody>
+        </table>
+      </div>`;
+  } else if (m.tab === "groups") {
+    tabBody = `
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th>Группа</th><th>Опубл.</th><th>В месяце</th><th>Осталось из 30</th><th>Свободно мест</th><th>Просмотры</th><th>Клики</th><th>Заказы</th><th>Прогноз</th><th>Начислено</th></tr></thead>
+          <tbody>${groupsList.length ? groupsList.map((g) => `<tr>
+            <td>${g.link ? `<a href="${esc(g.link)}" target="_blank" rel="noopener">${esc(g.name)}</a>` : esc(g.name)}</td>
+            <td class="num">${g.published}</td><td class="num">${g.month}</td>
+            <td class="num" style="color:${30 - g.month <= 0 ? "#f43f5e" : "#4ade80"}">${Math.max(0, 30 - g.month)}</td>
+            <td class="num">${Math.max(0, 3 - g.active)} / 3</td>
+            <td class="num">${num(g.views)}</td><td class="num">${num(g.clicks)}</td><td class="num">${num(g.orders)}</td>
+            <td class="num" style="font-weight:700;color:#fbbf24">${rub(g.predicted)}</td><td class="num">${rub(g.accrued)}</td>
+          </tr>`).join("") : `<tr><td colspan="10" style="text-align:center;color:var(--muted);padding:20px">Нет групп за выбранный период</td></tr>`}</tbody>
+        </table>
+      </div>`;
+  } else if (m.tab === "posts") {
+    const filteredPosts = periodItems.filter((p) => {
+      if (m.q && !`${p.product} ${p.community} ${p.number}`.toLowerCase().includes(m.q.toLowerCase())) return false;
+      if (m.grp && p.community !== m.grp) return false;
+      if (m.status && p.status !== m.status) return false;
+      return true;
+    });
+    const statuses = [...new Set(periodItems.map((p) => p.status).filter(Boolean))];
+    tabBody = `
+      <div class="toolbar">
+        <div class="search-wrap"><input class="inp" id="myPostQ" placeholder="Поиск по товару, группе или № заявки" value="${esc(m.q)}"></div>
+        <select class="inp" id="myPostGrp" style="width:auto"><option value="">Все группы</option>${groupsList.map((g) => `<option value="${esc(g.name)}" ${m.grp === g.name ? "selected" : ""}>${esc(g.name)}</option>`).join("")}</select>
+        <select class="inp" id="myPostSt" style="width:auto"><option value="">Все статусы</option>${statuses.map((s) => `<option value="${esc(s)}" ${m.status === s ? "selected" : ""}>${esc(s)}</option>`).join("")}</select>
+      </div>
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th></th><th>Товар</th><th>Группа</th><th>Статус</th><th>Выход / дедлайн</th><th>Просмотры</th><th>Клики</th><th>Заказы</th><th>Прогноз</th></tr></thead>
+          <tbody>${filteredPosts.length ? filteredPosts.map((p) => `<tr>
+            <td>${p.thumb ? `<img src="${esc(p.thumb)}" style="width:36px;height:36px;border-radius:7px;object-fit:cover">` : ""}</td>
+            <td><a href="https://adblogger.vk.ru${esc(p.card || "")}" target="_blank" rel="noopener">${esc(p.product)}</a><div style="font-size:11.5px;color:var(--muted)">№${esc(p.number)} · ${p.price ? rub(p.price) : ""}</div></td>
+            <td style="color:var(--muted)">${esc(p.community)}</td>
+            <td><span class="stock-pill stock-no">${esc(p.status)}</span></td>
+            <td style="font-size:12px;color:var(--muted)">${p.publishAt ? new Date(p.publishAt).toLocaleDateString("ru-RU") : (p.periodFrom || "—")}</td>
+            <td class="num">${num(p.views)}</td><td class="num">${num(p.clicks)}</td><td class="num">${num(p.orders)}</td>
+            <td class="num" style="font-weight:700;color:#fbbf24">${rub(p.predicted)}</td>
+          </tr>`).join("") : `<tr><td colspan="9" style="text-align:center;color:var(--muted);padding:20px">Посты не найдены</td></tr>`}</tbody>
+        </table>
+      </div>`;
+  } else {
+    tabBody = `
+      <div class="tbl-wrap">
+        <table class="tbl">
+          <thead><tr><th></th><th>Товар</th><th>Постов</th><th>Групп</th><th>Просмотры</th><th>Клики</th><th>Заказы</th><th>Конв.</th><th>Прогноз</th></tr></thead>
+          <tbody>${prodsList.length ? prodsList.map((pr) => `<tr>
+            <td>${pr.thumb ? `<img src="${esc(pr.thumb)}" style="width:36px;height:36px;border-radius:7px;object-fit:cover">` : ""}</td>
+            <td>${pr.ozon ? `<a href="${esc(pr.ozon)}" target="_blank" rel="noopener">${esc(pr.name)}</a>` : esc(pr.name)}<div style="font-size:11.5px;color:var(--muted)">${pr.price ? rub(pr.price) : ""}</div></td>
+            <td class="num">${pr.posts}</td><td class="num">${pr.communities.size}</td>
+            <td class="num">${num(pr.views)}</td><td class="num">${num(pr.clicks)}</td><td class="num">${num(pr.orders)}</td>
+            <td class="num">${pr.clicks ? ((pr.orders / pr.clicks) * 100).toFixed(1) + "%" : "0%"}</td>
+            <td class="num" style="font-weight:700;color:#fbbf24">${rub(pr.predicted)}</td>
+          </tr>`).join("") : `<tr><td colspan="9" style="text-align:center;color:var(--muted);padding:20px">Нет товаров за выбранный период</td></tr>`}</tbody>
+        </table>
+      </div>`;
+  }
 
   $("view").innerHTML = `
-    <div class="kpis">
-      <div class="kpi-card"><div class="v num" style="color:#4ade80">${rub(predicted)}</div><div class="l">Прогноз дохода</div></div>
-      <div class="kpi-card"><div class="v num">${rub(accrued)}</div><div class="l">Начислено</div></div>
-      <div class="kpi-card"><div class="v num">${num(orders)} / ${num(clicks)}</div><div class="l">Заказы / Клики (CR ${clicks ? ((orders / clicks) * 100).toFixed(1) : 0}%)</div></div>
-      <div class="kpi-card"><div class="v num">${rub(rpm)}</div><div class="l">Доход на 1000 просмотров</div></div>
+    <div class="notice-bar">
+      <span class="ico">i</span>
+      <span style="flex:1">${d.sync
+        ? `Синхронизация активна: <b>${esc(d.sync.ab_name || "AdBlogger")}</b> · обновлено ${ago(d.sync.last)}. Расширение автоматически подтягивает клики, заказы и доход.`
+        : `Чтобы видеть клики, заказы и доход, поставьте расширение и откройте кабинет adblogger.vk.ru — заявки подтянутся сами.`}</span>
+      <a href="/extension/radarshops-extension.zip" download style="font-weight:700">Скачать расширение</a>
     </div>
-    <div class="panel" style="padding:18px;margin-bottom:14px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px">
-      <div><b>Синхронизация с VK AdBlogger</b><div style="font-size:12.5px;color:var(--muted)">${d.sync ? `Кабинет: ${esc(d.sync.ab_name || "подключён")} · обновлено ${ago(d.sync.last)}` : "Установите расширение «Шопс Радар» и нажмите Подключить в кабинете AdBlogger"}</div></div>
-      <div style="display:flex;gap:8px"><a class="btn sec sm" href="/app/my/" target="_blank">Полный кабинет с CSV ↗</a><a class="btn sm" href="/extension/radarshops-extension.zip" download>Скачать расширение</a></div>
+
+    <div class="subtabs" id="mySubtabs">
+      <button type="button" class="subtab ${m.tab === "overview" ? "on" : ""}" data-mt="overview">Обзор</button>
+      <button type="button" class="subtab ${m.tab === "groups" ? "on" : ""}" data-mt="groups">Группы <span>${groupsList.length}</span></button>
+      <button type="button" class="subtab ${m.tab === "posts" ? "on" : ""}" data-mt="posts">Посты <span>${periodItems.length}</span></button>
+      <button type="button" class="subtab ${m.tab === "products" ? "on" : ""}" data-mt="products">Товары <span>${prodsList.length}</span></button>
     </div>
-    <div class="panel" style="padding:14px;overflow:auto">
-      <table style="width:100%;border-collapse:collapse;font-size:13px">
-        <thead><tr style="color:var(--muted);text-align:left;border-bottom:1px solid var(--line)"><th style="padding:8px">Товар</th><th style="padding:8px">Группа</th><th style="padding:8px">Статус</th><th style="padding:8px">Просмотры</th><th style="padding:8px">Клики</th><th style="padding:8px">Заказы</th><th style="padding:8px">Прогноз</th></tr></thead>
-        <tbody>${items.slice(0, 60).map((p) => `<tr style="border-bottom:1px solid var(--line)"><td style="padding:8px">${esc(p.product)}</td><td style="padding:8px;color:var(--muted)">${esc(p.community)}</td><td style="padding:8px">${esc(p.status)}</td><td style="padding:8px" class="num">${num(p.views)}</td><td style="padding:8px" class="num">${num(p.clicks)}</td><td style="padding:8px" class="num">${num(p.orders)}</td><td style="padding:8px;font-weight:700;color:#4ade80" class="num">${rub(p.predicted)}</td></tr>`).join("") || `<tr><td colspan="7" style="padding:20px;text-align:center;color:var(--muted)">Нет данных от расширения</td></tr>`}</tbody>
-      </table>
-    </div>`;
+
+    <div class="seg-row">
+      <div class="seg-box" id="myPeriodBox">
+        ${[["today", "Сегодня"], ["24h", "24 ч"], ["7d", "7 дней"], ["30d", "30 дней"], ["all", "Всё время"]].map(([k, lbl]) =>
+          `<button type="button" class="seg-btn ${m.period === k ? "on" : ""}" data-mp="${k}">${lbl}</button>`).join("")}
+      </div>
+      <button type="button" class="btn sec sm" id="myDatesBtn" style="height:40px;border-radius:12px">📅 Даты</button>
+      <div class="seg-box" id="myModeBox">
+        <button type="button" class="seg-btn ${m.mode === "gain" ? "on" : ""}" data-mm="gain">Прирост</button>
+        <button type="button" class="seg-btn ${m.mode === "published" ? "on" : ""}" data-mm="published">Опубликованные</button>
+      </div>
+    </div>
+    <div id="myDatesRow" ${m.showDates ? "" : "hidden"} style="display:flex;gap:8px;align-items:center;margin-bottom:14px;flex-wrap:wrap">
+      <input class="inp" type="date" id="myFrom" value="${esc(m.from)}">
+      <span style="color:var(--muted)">—</span>
+      <input class="inp" type="date" id="myTo" value="${esc(m.to)}">
+      <button type="button" class="btn sm" id="myApplyDates">Показать</button>
+    </div>
+
+    ${tabBody}`;
+
+  $("mySubtabs").querySelectorAll("[data-mt]").forEach((b) => (b.onclick = () => { m.tab = b.dataset.mt; renderMy(false); }));
+  $("myPeriodBox").querySelectorAll("[data-mp]").forEach((b) => (b.onclick = () => { m.period = b.dataset.mp; m.showDates = false; renderMy(false); }));
+  $("myModeBox").querySelectorAll("[data-mm]").forEach((b) => (b.onclick = () => { m.mode = b.dataset.mm; renderMy(false); }));
+  $("myDatesBtn").onclick = () => { m.showDates = !m.showDates; renderMy(false); };
+  if ($("myApplyDates")) $("myApplyDates").onclick = () => { m.from = $("myFrom").value; m.to = $("myTo").value; m.period = "custom"; renderMy(false); };
+  if ($("chartModeBox")) $("chartModeBox").querySelectorAll("[data-cm]").forEach((b) => (b.onclick = () => { m.chartMode = b.dataset.cm; renderMy(false); }));
+  if ($("myPostQ")) $("myPostQ").oninput = (e) => { m.q = e.target.value; renderMy(false); };
+  if ($("myPostGrp")) $("myPostGrp").onchange = (e) => { m.grp = e.target.value; renderMy(false); };
+  if ($("myPostSt")) $("myPostSt").onchange = (e) => { m.status = e.target.value; renderMy(false); };
 }
 
 async function renderFavorites() {
