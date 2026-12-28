@@ -6,6 +6,7 @@
   "rewrites": [
     { "source": "/auth/me", "destination": "/api/auth/me" },
     { "source": "/auth/api/ext/:action", "destination": "/api/auth/api/ext" },
+    { "source": "/auth/api/radar/:action*", "destination": "/api/auth/api/stats" },
     { "source": "/auth/api/:path*", "destination": "/api/auth/api/:path*" }
   ]
 }

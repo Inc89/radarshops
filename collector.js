@@ -30,32 +30,115 @@ async function vk(method, params = {}) {
   return json.response;
 }
 
-function extractOzonSku(text = '', attachments = []) {
-  const urls = [];
-  const rx = /https?:\/\/(?:www\.)?ozon\.ru\/[^\s"'<>]+/gi;
-  for (const m of text.matchAll(rx)) urls.push(m[0]);
-  for (const att of attachments) {
-    if (att.type === 'link' && att.link?.url) urls.push(att.link.url);
-  }
-  const ozonUrl = urls.find((u) => /ozon\.ru/i.test(u));
-  if (!ozonUrl) return null;
-  const skuMatch = ozonUrl.match(/-(\d{6,12})\/?(?:\?|$)/) || ozonUrl.match(/\/product\/[^/]*?(\d{6,12})/);
-  return {
-    ozonUrl,
-    sku: skuMatch ? skuMatch[1] : ozonUrl.slice(-12),
-  };
+function decodeVkAway(rawUrl = '') {
+  try {
+    if (/vk\.(?:com|ru)\/away\.php/i.test(rawUrl)) {
+      const u = new URL(rawUrl);
+      return u.searchParams.get('to') || rawUrl;
+    }
+  } catch {}
+  return rawUrl;
 }
 
-function pickImage(attachments = []) {
+function extractProductFromPost(text = '', attachments = []) {
+  const urls = [];
+  const rx = /https?:\/\/[^\s"'<>]+/gi;
+  for (const m of text.matchAll(rx)) urls.push(decodeVkAway(m[0]));
   for (const att of attachments) {
-    if (att.type === 'photo' && att.photo?.sizes?.length) {
-      return [...att.photo.sizes].sort((a, b) => b.width - a.width)[0].url;
-    }
-    if (att.type === 'link' && att.link?.photo?.sizes?.length) {
-      return [...att.link.photo.sizes].sort((a, b) => b.width - a.width)[0].url;
+    if (att.type === 'link' && att.link?.url) urls.push(decodeVkAway(att.link.url));
+    if (att.type === 'video' && att.video?.description) {
+      for (const m of att.video.description.matchAll(rx)) urls.push(decodeVkAway(m[0]));
     }
   }
-  return '';
+  const ozonUrl = urls.find((u) => /ozon\.ru/i.test(u));
+  if (ozonUrl) {
+    const skuMatch = ozonUrl.match(/-(\d{5,14})\/?(?:\?|$)/) || ozonUrl.match(/\/product\/[^/]*?(\d{5,14})/);
+    const tMatch = ozonUrl.match(/ozon\.ru\/t\/([A-Za-z0-9_-]+)/i);
+    const sku = skuMatch ? skuMatch[1] : (tMatch ? `t/${tMatch[1]}` : ozonUrl.slice(-12));
+    return {
+      source: 'ozon',
+      ozonUrl,
+      sku,
+      akey: sku,
+      title: '',
+      price: 0,
+      old_price: 0,
+      marketCat: '',
+    };
+  }
+
+  for (const att of attachments) {
+    if (att.type === 'market' && att.market) {
+      const m = att.market;
+      const key = `vk-${m.owner_id}_${m.id}`;
+      return {
+        source: 'vk_shop',
+        ozonUrl: `https://vk.com/product${m.owner_id}_${m.id}`,
+        sku: key,
+        akey: key,
+        title: m.title || '',
+        price: m.price?.amount ? Math.round(Number(m.price.amount) / 100) : 0,
+        old_price: m.price?.old_amount ? Math.round(Number(m.price.old_amount) / 100) : 0,
+        marketCat: m.category?.name || '',
+      };
+    }
+  }
+  return null;
+}
+
+function detectKind(attachments = []) {
+  for (const att of attachments) {
+    if (att.type === 'video' && att.video) {
+      if (att.video.type === 'short_video' || att.video.is_clip || (att.video.duration && att.video.duration <= 180 && att.video.width && att.video.height && att.video.height >= att.video.width)) {
+        return 'clip';
+      }
+    }
+  }
+  return 'post';
+}
+
+function extractMedia(attachments = []) {
+  const media = [];
+  for (const att of attachments) {
+    if (att.type === 'photo' && att.photo?.sizes?.length) {
+      const best = [...att.photo.sizes].sort((a, b) => b.width - a.width)[0]?.url;
+      if (best) media.push(best);
+    } else if (att.type === 'link' && att.link?.photo?.sizes?.length) {
+      const best = [...att.link.photo.sizes].sort((a, b) => b.width - a.width)[0]?.url;
+      if (best) media.push(best);
+    } else if (att.type === 'market' && att.market?.thumb_photo) {
+      media.push(att.market.thumb_photo);
+    } else if (att.type === 'video' && att.video?.image?.length) {
+      const best = [...att.video.image].sort((a, b) => b.width - a.width)[0]?.url;
+      if (best) media.push(best);
+    }
+  }
+  return [...new Set(media)].slice(0, 10);
+}
+
+const CATEGORY_RULES = [
+  ['Красота и здоровье', /крем|сыворотк|маск[аи]|шампун|бальзам|помад|тушь|тени|румян|витамин|бад|коллаген|магний|омега|пилюл|капсул|зубн|парфюм|духи|гель для|скраб|эпилятор|космет|уход за|волос|лиц[ао]|ногт|маникюр|массажер|тонометр/i],
+  ['Гардероб', /платье|брюки|джинс|куртк|пальто|шуб|пуховик|кофт|свитер|футболк|рубашк|боди|бель[её]|колготк|носк|кроссовк|ботинк|туфл|сумк|рюкзак|шапк|шарф|перчат|одежд|обув|бюстгальтер|пижам|халат/i],
+  ['Дом и дача', /швабр|органайзер|постельн|подушк|одеял|плед|штор|полотенц|светильник|лампа|зеркал|коврик|контейнер|посуда|сковород|кастрюл|тарелк|кружк|термос|диффузор|свеч|чистящ|моющее|средство для|от засоров|рассад|семена|теплиц|шланг|садов/i],
+  ['Бытовая техника', /пылесос|аэрогриль|мультиварк|блендер|миксер|чайник|кофевар|утюг|отпаривател|фен|выпрямител|увлажнител|обогревател|вентилятор|мясорубк|тостер|микроволнов/i],
+  ['Электроника', /наушник|смартфон|телефон|чехол|зарядк|кабель|повербанк|пауэрбанк|колонк|часы|смарт-часы|флешк|роутер|камера|видеорегистратор|штатив|лампа кольцев|микрофон|планшет/i],
+  ['Товары для геймеров', /геймер|игров[аоы][ейя]|клавиатур|мыш[ьк]|коврик для мыши|джойстик|геймпад|консол|кресло игровое/i],
+  ['Продукты питания', /кофе|чай|шоколад|конфет|печень|орех|м[её]д|специ|приправ|соус|масло|паста|снек|чипс|мармелад|зефир|батончик|напиток|каша|крупа|мука/i],
+  ['Детские товары', /детск|игрушк|конструктор|лего|кукл|машинк|коляск|подгузник|памперс|соска|бутылочк|ползунк|комбинезон дет|школьн|рюкзак дет|развивающ|настольн/i],
+  ['Товары для животных', /для собак|для кошек|кошач|собач|корм|лоток|наполнител|когтеточк|ошейник|поводок|переноск|лежанк|зоотовар|груминг/i],
+  ['Транспорт', /авто|машин|в автомобиль|в салон|антидожд|омывател|полирол|автомобильн|держатель в авто|щетк[аи] стекло|аккумулятор авто|компрессор|домкрат|велосипед|самокат/i],
+  ['Ремонт и строительство', /дрель|шуруповерт|отвертк|клей|герметик|краск|кисть|валик|инструмент|рулетк|уровень|паяльник|изолент|скотч|сверл|саморез|дюбел/i],
+  ['Спорт и отдых', /гантел|коврик для йоги|фитнес|турник|эспандер|скакалк|палатк|спальник|термобель|удочк|рыбалк|кемпинг|мангал|шампур|рюкзак турист/i],
+  ['Хобби и развлечения', /алмазная мозаик|картина по номерам|пряж[аи]|вязани|вышивк|бисер|творчеств|настольная игра|пазл|книг|гитар|музыкальн/i],
+  ['Канцелярские товары', /ручк[аи]|тетрад|блокнот|ежедневник|маркер|карандаш|фломастер|папк|степлер|бумага|наклейк|стикер/i],
+];
+
+function detectCategory(title = '', text = '', marketCat = '') {
+  const hay = `${marketCat} ${title} ${text}`;
+  for (const [cat, rx] of CATEGORY_RULES) {
+    if (rx.test(hay)) return cat;
+  }
+  return 'Другое';
 }
 
 function calcPot({ sn, boost, viral, age_h, n_auth = 1, rating = 0 }) {
@@ -68,12 +151,28 @@ function calcPot({ sn, boost, viral, age_h, n_auth = 1, rating = 0 }) {
   return Math.round(sScore + bScore + vScore + fScore + aScore + rScore);
 }
 
+function calcPower({ sn, boost, viral, err, age_h }) {
+  const snLog = Math.min(40, (Math.log10(Math.max(1, sn)) / 4) * 40);
+  const boostScore = Math.min(20, (boost / 8) * 20);
+  const viralScore = Math.min(20, (viral / 40) * 20);
+  const errScore = Math.min(10, (err / 2) * 10);
+  const freshScore = Math.max(0, 10 - (age_h / 72) * 10);
+  return Math.min(100, Math.max(1, Math.round(snLog + boostScore + viralScore + errScore + freshScore)));
+}
+
+function calcReaction(err) {
+  if (err >= 2.0) return 'огонь';
+  if (err >= 0.8) return 'высокая';
+  if (err >= 0.25) return 'средняя';
+  return 'слабая';
+}
+
 async function discoverGroups(groupsSet) {
-  const queries = ['ozon.ru/t/', 'ozon.ru/product', 'ozon.ru'];
+  const queries = ['ozon.ru/t/', 'ozon.ru/product', 'adb-direct', 'vk.com/product'];
   const newlyFound = [];
   for (const q of queries) {
     let start_from = '';
-    for (let page = 0; page < 10; page++) {
+    for (let page = 0; page < 8; page++) {
       try {
         const params = { q, count: 200 };
         if (start_from) params.start_from = start_from;
@@ -235,20 +334,30 @@ async function runOnce() {
   }
 
   let byUrl = new Map();
+  const groupShopUrls = new Map();
   if (sb.isConfigured()) {
     byUrl = await sb.getShopsMap();
+    for (const [u, s] of byUrl.entries()) {
+      const m = u.match(/^wall-(\d+)_/);
+      if (m) {
+        if (!groupShopUrls.has(m[1])) groupShopUrls.set(m[1], []);
+        groupShopUrls.get(m[1]).push({ url: u, date: s.date || 0 });
+      }
+    }
   } else if (fs.existsSync(SHOPS_PATH)) {
     const existing = JSON.parse(fs.readFileSync(SHOPS_PATH, 'utf8')).filter((x) => x._last_ts);
     byUrl = new Map(existing.map((item) => [item.url, item]));
   }
 
   const now = Math.floor(Date.now() / 1000);
+  const hourTs = Math.floor(now / 3600) * 3600;
   const startTime = Date.now();
-  const MAX_RUN_MS = Number(process.env.MAX_RUN_MS || 105 * 60 * 1000);
+  const MAX_RUN_MS = Number(process.env.MAX_RUN_MS || 45 * 60 * 1000);
   console.log(`[${new Date().toLocaleTimeString('ru-RU')}] Групп для обхода: ${allGroups.length}`);
 
   const updatedGroups = [];
   const updatedShops = [];
+  const newSnapshots = [];
 
   let processed = 0;
   let foundShops = 0;
@@ -275,21 +384,29 @@ async function runOnce() {
       const lastUpdated = updatedAtMap.get(String(g.id)) || 0;
       const wall = await vk('wall.get', {
         owner_id: -g.id,
-        count: lastUpdated > 0 ? 20 : 30,
+        count: lastUpdated > 0 ? 25 : 40,
       });
       await sleep(450);
 
-      for (const post of wall.items || []) {
+      const wallItems = wall.items || [];
+      const seenWallUrls = new Set();
+      let oldestNonPinnedDate = now;
+
+      for (const post of wallItems) {
+        if (!post.is_pinned && post.date && post.date < oldestNonPinnedDate) {
+          oldestNonPinnedDate = post.date;
+        }
         const age_h = Math.max(0.1, (now - post.date) / 3600);
-        if (age_h > 480) {
+        if (age_h > 720) {
           if (post.is_pinned) continue;
           break;
         }
 
-        const ozon = extractOzonSku(post.text, post.attachments);
-        if (!ozon) continue;
+        const prod = extractProductFromPost(post.text, post.attachments);
+        if (!prod) continue;
 
         const postUrl = `wall-${g.id}_${post.id}`;
+        seenWallUrls.add(postUrl);
         const prev = byUrl.get(postUrl);
         const views = post.views?.count || 0;
         const likes = post.likes?.count || 0;
@@ -307,13 +424,20 @@ async function runOnce() {
 
         const boost = sd > 0 ? Number((sn / Math.max(1, sd)).toFixed(1)) : 1;
         const viral = Number((views / Math.max(1, members)).toFixed(1));
+        const err = views > 0 ? Number((((likes + comments + reposts) / views) * 100).toFixed(2)) : 0;
+        const reaction = calcReaction(err);
         const hot = sn >= 300 && sn >= sd * 2 ? 1 : 0;
         const pot = calcPot({ sn, boost, viral, age_h });
+        const power = calcPower({ sn, boost, viral, err, age_h });
         const firstLine = (post.text || '').split('\n')[0].trim().slice(0, 120);
+        const media = extractMedia(post.attachments);
+        const kind = detectKind(post.attachments);
+        const title = prev?.title || prod.title || firstLine || `Товар ${prod.source === 'vk_shop' ? 'VK' : 'Ozon'} #${prod.sku}`;
+        const category = detectCategory(title, post.text, prod.marketCat);
 
         const shopObj = {
           url: postUrl,
-          img: pickImage(post.attachments) || prev?.img || '',
+          img: media[0] || prev?.img || '',
           pot,
           hot,
           sn,
@@ -326,16 +450,16 @@ async function runOnce() {
           viral,
           age_h: Number(age_h.toFixed(1)),
           date: post.date,
-          title: prev?.title || firstLine || `Товар Ozon #${ozon.sku}`,
-          typ: prev?.typ || 'Товар Ozon',
+          title,
+          typ: prev?.typ || (prod.source === 'vk_shop' ? 'VK Shops' : 'Товар Ozon'),
           head: firstLine,
-          price: prev?.price || 0,
-          old_price: prev?.old_price || 0,
+          price: prev?.price || prod.price || 0,
+          old_price: prev?.old_price || prod.old_price || 0,
           rating: prev?.rating || 0,
           reviews: prev?.reviews || 0,
           n_auth: prev?.n_auth || 1,
-          akey: ozon.sku,
-          sku: ozon.sku,
+          akey: prod.akey,
+          sku: prod.sku,
           grp: g.name,
           members,
           chart: prev?.chart || ch.chart || 0,
@@ -344,20 +468,56 @@ async function runOnce() {
           last_ts: now,
           stock: prev?.stock ?? null,
           stock_updated_at: prev?.stock_updated_at ?? 0,
+          kind,
+          source: prod.source,
+          category,
+          frames: media.length || 1,
+          media,
+          full_text: post.text || '',
+          err,
+          reaction,
+          power,
+          deleted: false,
+          vk_deleted_at: null,
         };
 
         byUrl.set(postUrl, shopObj);
         updatedShops.push(shopObj);
+        newSnapshots.push({
+          shop_url: postUrl,
+          ts: hourTs,
+          views,
+          likes,
+          comments,
+          reposts,
+        });
         foundShops++;
       }
 
+      // Если ранее собранный пост новее самого старого поста в текущей выборке wall.get и отсутствует на стене — переводим в Архив
+      const prevList = groupShopUrls.get(String(g.id)) || [];
+      for (const ps of prevList) {
+        if (ps.date > oldestNonPinnedDate && !seenWallUrls.has(ps.url)) {
+          const prevObj = byUrl.get(ps.url);
+          if (prevObj && !prevObj.deleted) {
+            updatedShops.push({
+              ...prevObj,
+              deleted: true,
+              vk_deleted_at: now,
+              last_ts: now,
+            });
+          }
+        }
+      }
+
       if (processed % 50 === 0) {
-        console.log(`[${new Date().toLocaleTimeString('ru-RU')}] Прогресс: ${processed}/${allGroups.length} групп | Найдено шопсов: ${foundShops} | В очереди на запись: ${updatedShops.length}`);
+        console.log(`[${new Date().toLocaleTimeString('ru-RU')}] Прогресс: ${processed}/${allGroups.length} групп | Найдено шопсов: ${foundShops} | В очереди: ${updatedShops.length}`);
       }
 
       if (sb.isConfigured() && (updatedShops.length >= 50 || processed % 50 === 0)) {
         await sb.upsertGroups(updatedGroups.splice(0));
         await sb.upsertShops(updatedShops.splice(0));
+        await sb.insertSnapshots(newSnapshots.splice(0));
         console.log(`Сохранена партия в Supabase (всего шопсов в базе: ${byUrl.size})`);
       }
     } catch (err) {
@@ -369,6 +529,7 @@ async function runOnce() {
   if (sb.isConfigured()) {
     await sb.upsertGroups(updatedGroups);
     await sb.upsertShops(updatedShops);
+    await sb.insertSnapshots(newSnapshots);
     console.log(`Готово! В Supabase сохранено/обновлено шопсов: ${byUrl.size}`);
   } else {
     const result = [...byUrl.values()].sort((a, b) => b.pot - a.pot);
@@ -392,4 +553,3 @@ async function main() {
 }
 
 main();
-

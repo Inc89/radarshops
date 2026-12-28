@@ -582,7 +582,7 @@
           <span>В базе: <b>${shops.length}</b> ${shops.length === 1 ? "шопс" : "шопсов"}</span>
           <span style="flex:1"></span>
           ${sku ? `<a href="https://ozon.ru/product/${esc(sku)}" target="_blank" rel="noopener">Ozon ↗</a>` : ""}
-          ${sku ? `<a href="https://radarshops-live.vercel.app/app/#q=${esc(sku)}" target="_blank" rel="noopener">В Радаре ↗</a>` : ""}
+          ${sku ? `<a href="https://radarshops-live.vercel.app/app/#/shops?product=${esc(sku)}" target="_blank" rel="noopener">В Радаре ↗</a>` : ""}
         </div>
         <div class="sr-pop-list">
           ${shops.length ? shops.map((s) => `
@@ -598,6 +598,7 @@
                 </div>
               </div>
               <div class="sr-comp-acts">
+                <a href="https://radarshops-live.vercel.app/app/#/shop?url=${encodeURIComponent(s.url)}" target="_blank" rel="noopener">Аналитика</a>
                 <a class="vk" href="https://vk.com/${esc(s.url)}" target="_blank" rel="noopener">Пост ВК</a>
               </div>
             </div>

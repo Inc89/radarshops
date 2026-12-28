@@ -3,621 +3,877 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Радар шопсов</title>
+<title>Радар шопсов — Аналитика VK Шопсов и Ozon</title>
 <meta name="robots" content="noindex">
 <link rel="icon" href="/icon.png">
 <style>
 :root{
-  --bg:#ebedf0;--card:#fff;--card2:#f5f6f8;--ink:#000;--ink2:#2c2d2e;--muted:#818c99;--muted2:#99a2ad;
-  --line:#dce1e6;--acc:#0077ff;--acc-h:#0069e0;--acc-soft:#e5f1ff;--acc-ink:#2a5885;
-  --pos:#4bb34b;--pos-soft:#e5f5e5;--hot:#ff6b00;--hot-soft:#fff0e5;--vir:#8c43ea;--vir-soft:#f2eafd;
-  --gold:#e8a400;--gold-soft:#fff6dc;--neg:#e64646;--shadow:0 1px 2px rgba(0,0,0,.06),0 0 0 .5px rgba(0,0,0,.05);
+  --bg:#0b0d14;--card:#131622;--card2:#191d2d;--card3:#20263a;--ink:#eef1f6;--muted:#8d97ab;
+  --line:rgba(255,255,255,.08);--acc:#6c8cff;--acc2:#8b5cf6;--grad:linear-gradient(135deg,#6c8cff,#8b5cf6);
+  --pos:#22c55e;--pos-soft:rgba(34,197,94,.14);--hot:#fb923c;--hot-soft:rgba(251,146,60,.15);
+  --neg:#f43f5e;--neg-soft:rgba(244,63,94,.15);--shadow:0 10px 30px rgba(0,0,0,.35);
 }
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
-  --bg:#0a0a0a;--card:#19191a;--card2:#232324;--ink:#e1e3e6;--ink2:#e1e3e6;--muted:#76787a;--muted2:#6d7175;
-  --line:#363738;--acc:#3f8ae0;--acc-h:#5a9be6;--acc-soft:#1c2a3b;--acc-ink:#71aaeb;
-  --pos-soft:#1d2e1d;--hot-soft:#3a2614;--vir-soft:#2a1e3d;--gold-soft:#352b10;--shadow:0 0 0 .5px rgba(255,255,255,.08)}}
-:root[data-theme="dark"]{
-  --bg:#0a0a0a;--card:#19191a;--card2:#232324;--ink:#e1e3e6;--ink2:#e1e3e6;--muted:#76787a;--muted2:#6d7175;
-  --line:#363738;--acc:#3f8ae0;--acc-h:#5a9be6;--acc-soft:#1c2a3b;--acc-ink:#71aaeb;
-  --pos-soft:#1d2e1d;--hot-soft:#3a2614;--vir-soft:#2a1e3d;--gold-soft:#352b10;--shadow:0 0 0 .5px rgba(255,255,255,.08)}
 *{box-sizing:border-box}
-html{-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.42 -apple-system,BlinkMacSystemFont,"Roboto","Helvetica Neue",Arial,sans-serif}
-a{color:var(--acc);text-decoration:none} a:hover{text-decoration:underline}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 -apple-system,BlinkMacSystemFont,"Inter","Segoe UI",Roboto,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:#9db2ff;text-decoration:none} a:hover{text-decoration:underline}
 button,input,select{font:inherit;color:inherit}
 .num{font-variant-numeric:tabular-nums}
+[hidden]{display:none!important}
 
-/* шапка */
-.top{position:sticky;top:0;z-index:20;background:var(--card);border-bottom:.5px solid var(--line);box-shadow:0 1px 0 rgba(0,0,0,.02)}
-.top-in{max-width:1240px;margin:auto;height:52px;padding:0 16px;display:flex;align-items:center;gap:12px}
-.logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:16px;color:var(--ink);letter-spacing:-.1px}
-.logo:hover{text-decoration:none}
-.logo i{width:30px;height:30px;border-radius:9px;background:var(--acc);display:grid;place-items:center;flex:none}
-.top .sp{flex:1}
-.plan{font-size:13px;color:var(--muted);white-space:nowrap}
-.plan b{color:var(--ink);font-weight:500}
-.me{display:flex;align-items:center;gap:8px;padding:4px 10px 4px 4px;border-radius:20px;border:0;background:none;cursor:pointer}
-.me:hover{background:var(--card2)}
-.me img,.me .ava{width:30px;height:30px;border-radius:50%;object-fit:cover;background:var(--acc-soft);display:grid;place-items:center;color:var(--acc);font-weight:600;font-size:13px;font-style:normal;text-transform:uppercase;flex:none}
-.me span{font-weight:500;max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* Layout */
+.layout{display:grid;grid-template-columns:240px minmax(0,1fr);min-height:100vh}
+.sidebar{position:sticky;top:0;height:100vh;background:#0f121c;border-right:1px solid var(--line);display:flex;flex-direction:column;padding:16px 12px;gap:6px;z-index:30}
+.brand{display:flex;align-items:center;gap:10px;padding:6px 10px 14px;font-weight:800;font-size:16px;color:#fff;letter-spacing:-.2px}
+.brand img{width:30px;height:30px;border-radius:8px;flex:none}
+.brand .badge{font-size:10px;font-weight:700;padding:2px 6px;border-radius:999px;background:var(--grad);color:#fff;margin-left:auto}
+.nav{display:flex;flex-direction:column;gap:3px;flex:1;overflow:auto}
+.nav a,.nav button{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:10px;border:0;background:none;color:var(--muted);font-weight:500;cursor:pointer;text-align:left;transition:.15s}
+.nav a:hover,.nav button:hover{background:rgba(255,255,255,.05);color:var(--ink);text-decoration:none}
+.nav a.on,.nav button.on{background:rgba(108,140,255,.16);color:#fff;font-weight:600}
+.nav .pill-new{margin-left:auto;font-size:10px;padding:1px 6px;border-radius:999px;background:rgba(139,92,246,.22);color:#c4b5fd}
+.side-foot{border-top:1px solid var(--line);padding-top:12px;display:flex;flex-direction:column;gap:8px;font-size:12px;color:var(--muted)}
+.side-stat{background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:10px;line-height:1.5}
+.side-stat b{color:#fff}
 
-/* кнопки */
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:36px;padding:0 16px;border-radius:8px;border:0;
-  background:var(--acc);color:#fff;font-weight:500;cursor:pointer;white-space:nowrap;text-decoration:none!important}
-.btn:hover{background:var(--acc-h)} .btn.lg{height:44px;padding:0 22px;font-size:15px;border-radius:10px}
-.btn.sec{background:var(--acc-soft);color:var(--acc-ink)} .btn.sec:hover{filter:brightness(.97)}
-.btn.ghost{background:none;color:var(--acc);padding:0 10px} .btn.ghost:hover{background:var(--acc-soft)}
-.btn.sm{height:30px;padding:0 12px;font-size:13px}
+.main-col{min-width:0;display:flex;flex-direction:column}
+.topbar{position:sticky;top:0;z-index:20;background:rgba(11,13,20,.85);backdrop-filter:blur(12px);border-bottom:1px solid var(--line);padding:12px 24px;display:flex;align-items:center;gap:12px}
+.topbar h1{margin:0;font-size:19px;font-weight:700;letter-spacing:-.2px}
+.topbar .sp{flex:1}
+.mob-menu{display:none;background:var(--card2);border:1px solid var(--line);border-radius:9px;width:36px;height:36px;align-items:center;justify-content:center;cursor:pointer}
+.content{padding:20px 24px 48px;max-width:1360px;width:100%;margin:0 auto}
+
+/* Buttons & Inputs */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:36px;padding:0 14px;border-radius:10px;border:0;background:var(--grad);color:#fff;font-weight:600;font-size:13px;cursor:pointer;white-space:nowrap;text-decoration:none!important}
+.btn:hover{filter:brightness(1.08)}
+.btn.sec{background:var(--card2);border:1px solid var(--line);color:var(--ink)}
+.btn.sec:hover{background:var(--card3)}
+.btn.sm{height:30px;padding:0 10px;font-size:12px;border-radius:8px}
 .btn:disabled{opacity:.5;cursor:default}
+.inp{height:38px;border-radius:10px;border:1px solid var(--line);background:var(--card2);padding:0 12px;color:var(--ink);outline:0;font-size:13.5px}
+.inp:focus{border-color:var(--acc)}
 
-/* раскладка */
-.wrap{max-width:1240px;margin:0 auto;padding:16px;display:grid;grid-template-columns:268px minmax(0,1fr);gap:16px;align-items:start}
-.panel{background:var(--card);border-radius:12px;box-shadow:var(--shadow)}
-main{min-width:0}
-.side{position:sticky;top:68px;padding:6px 0 12px}
-.side h3{margin:0;padding:12px 16px 4px;font-size:13px;font-weight:500;color:var(--muted);text-transform:none}
-.side .grp{padding:4px 16px 8px}
-.side select,.side input[type=search]{width:100%;height:36px;border-radius:8px;border:.5px solid var(--line);background:var(--card2);padding:0 10px;outline:0}
-.side select:focus,.side input:focus{border-color:var(--acc)}
-.seg{display:flex;flex-wrap:wrap;gap:6px}
-.seg button{height:30px;padding:0 11px;border-radius:15px;border:0;background:var(--card2);cursor:pointer;font-size:13px}
-.seg button.on{background:var(--acc);color:#fff}
-.chk{display:flex;align-items:center;gap:10px;padding:7px 16px;cursor:pointer;user-select:none}
-.chk:hover{background:var(--card2)}
-.chk input{width:18px;height:18px;accent-color:var(--acc);margin:0;flex:none}
-.chk small{display:block;color:var(--muted);font-size:12px}
-.side .sep{height:.5px;background:var(--line);margin:8px 16px}
-.side .reset{margin:4px 16px 0;width:calc(100% - 32px)}
-.filters-btn{display:none}
+/* Panels & KPIs */
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow)}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:18px}
+.kpi-card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:4px;cursor:pointer;transition:.15s}
+.kpi-card:hover{border-color:rgba(108,140,255,.4);transform:translateY(-1px)}
+.kpi-card .v{font-size:26px;font-weight:800;letter-spacing:-.5px;color:#fff}
+.kpi-card .l{font-size:12.5px;color:var(--muted)}
+.kpi-card .d{font-size:12px;font-weight:600;margin-top:2px}
+.d.up{color:var(--pos)} .d.dn{color:var(--neg)}
 
-/* KPI */
-.kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:14px 4px}
-.kpi{padding:0 14px;border-left:.5px solid var(--line)} .kpi:first-child{border-left:0}
-.kpi b{display:block;font-size:20px;font-weight:600;letter-spacing:-.3px}
-.kpi span{color:var(--muted);font-size:12.5px}
+/* Toolbar, Tabs, Chips */
+.toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px}
+.search-wrap{flex:1;min-width:220px;position:relative}
+.search-wrap input{width:100%;padding-left:34px}
+.search-wrap::before{content:"🔍";position:absolute;left:11px;top:50%;transform:translateY(-50%);font-size:13px;opacity:.6;pointer-events:none}
+.tabs-row{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px;align-items:center}
+.tab-btn{height:32px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--muted);font-size:12.5px;font-weight:600;cursor:pointer;transition:.15s}
+.tab-btn:hover{color:#fff;border-color:rgba(255,255,255,.2)}
+.tab-btn.on{background:var(--grad);color:#fff;border-color:transparent}
+.sep-v{width:1px;height:20px;background:var(--line);margin:0 4px}
 
-/* вкладки */
-.tabs{display:flex;gap:2px;padding:0 8px;border-bottom:.5px solid var(--line);overflow-x:auto;scrollbar-width:none}
-.tabs::-webkit-scrollbar{display:none}
-.tabs button{position:relative;height:48px;padding:0 12px;border:0;background:none;cursor:pointer;color:var(--muted);font-weight:500;white-space:nowrap}
-.tabs button.on{color:var(--ink)}
-.tabs button.on:after{content:"";position:absolute;left:12px;right:12px;bottom:0;height:2px;border-radius:2px;background:var(--acc)}
-.tool{display:flex;gap:8px;align-items:center;padding:10px 12px;flex-wrap:wrap}
-.search{flex:1;min-width:180px;position:relative}
-.search input{width:100%;height:36px;border-radius:8px;border:0;background:var(--card2);padding:0 12px 0 34px;outline:0}
-.search input:focus{box-shadow:0 0 0 1px var(--acc) inset}
-.search svg{position:absolute;left:10px;top:10px;color:var(--muted2)}
-.tool select{height:36px;border-radius:8px;border:0;background:var(--card2);padding:0 10px;outline:0;cursor:pointer}
-.view{display:flex;background:var(--card2);border-radius:8px;padding:2px}
-.view button{width:34px;height:32px;border:0;border-radius:6px;background:none;cursor:pointer;color:var(--muted);display:grid;place-items:center}
-.view button.on{background:var(--card);color:var(--acc);box-shadow:var(--shadow)}
-.count{padding:0 16px 10px;color:var(--muted);font-size:13px}
+/* Cards Grid */
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column;transition:.15s;position:relative}
+.card:hover{border-color:rgba(108,140,255,.42);transform:translateY(-2px)}
+.card-img{position:relative;aspect-ratio:4/3;background:#0d1018;overflow:hidden;cursor:pointer}
+.card-img img{width:100%;height:100%;object-fit:cover;display:block}
+.rank-badge{position:absolute;top:8px;left:8px;background:rgba(11,13,20,.78);backdrop-filter:blur(6px);color:#fff;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;border:1px solid rgba(255,255,255,.15)}
+.hot-badge{position:absolute;top:8px;left:46px;background:linear-gradient(135deg,#f97316,#ef4444);color:#fff;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px}
+.fav-btn{position:absolute;top:8px;right:8px;width:30px;height:30px;border-radius:999px;border:1px solid rgba(255,255,255,.15);background:rgba(11,13,20,.75);backdrop-filter:blur(6px);color:#cbd5e1;cursor:pointer;display:grid;place-items:center;font-size:14px}
+.fav-btn.on{color:#f43f5e;border-color:rgba(244,63,94,.5);background:rgba(244,63,94,.18)}
+.card-body{padding:12px;display:flex;flex-direction:column;gap:7px;flex:1}
+.card-title{font-weight:600;font-size:13.5px;line-height:1.35;color:#fff;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;cursor:pointer}
+.card-grp{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card-metrics{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;margin-top:auto;padding-top:6px;border-top:1px solid var(--line)}
+.price-tag{font-weight:700;color:#fff;font-size:13.5px}
+.stock-pill{padding:2px 7px;border-radius:6px;font-size:11px;font-weight:600}
+.stock-ok{background:var(--pos-soft);color:#4ade80}
+.stock-no{background:rgba(148,163,184,.14);color:#94a3b8}
+.stock-zero{background:var(--neg-soft);color:#fda4af}
+.growth-pill{color:#4ade80;font-weight:700}
+.react-pill{color:var(--muted);font-size:11.5px;margin-left:auto}
+.card-foot{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:11.5px;color:var(--muted)}
+.auth-chip{background:rgba(108,140,255,.16);color:#a9bbff;border:0;border-radius:999px;padding:2px 8px;font-size:11px;font-weight:600;cursor:pointer}
+.auth-chip:hover{background:rgba(108,140,255,.28)}
 
-/* карточки */
-.list{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:10px;margin-top:10px}
-.shop{background:var(--card);border-radius:12px;box-shadow:var(--shadow);padding:12px;display:grid;grid-template-columns:60px minmax(0,1fr);gap:4px 12px}
-.th{width:60px;height:76px;border-radius:8px;overflow:hidden;background:var(--card2);display:block;position:relative}
-.th img{width:100%;height:100%;object-fit:cover;display:block}
-.hd{min-width:0}
-.ttl{font-weight:600;font-size:14.5px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:var(--ink)}
-.ttl:hover{color:var(--acc);text-decoration:none}
-.by{margin-top:3px;color:var(--muted);font-size:12.5px;display:flex;gap:4px;align-items:center;min-width:0}
-.by a{color:var(--acc-ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:62%}
-.tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
-.tag{font-size:11.5px;font-weight:600;line-height:20px;height:20px;padding:0 7px;border-radius:5px;white-space:nowrap}
-.tag.hot{background:var(--hot-soft);color:var(--hot)} .tag.vir{background:var(--vir-soft);color:var(--vir)}
-.tag.chart{background:var(--gold-soft);color:#b07d00} .tag.young{background:var(--pos-soft);color:#2f8a2f}
-.tag.old{background:var(--card2);color:var(--muted)}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .tag.chart{color:var(--gold)} :root:not([data-theme="light"]) .tag.young{color:var(--pos)}}
-:root[data-theme="dark"] .tag.chart{color:var(--gold)} :root[data-theme="dark"] .tag.young{color:var(--pos)}
-.stats{grid-column:1/-1;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));margin-top:8px;background:var(--card2);border-radius:10px;padding:8px 2px}
-.st{padding:0 8px;border-left:.5px solid var(--line);min-width:0}
-.st:first-child{border-left:0}
-.st b{display:block;font-size:15.5px;font-weight:650;letter-spacing:-.2px;white-space:nowrap}
-.st span{display:block;font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.st.up b{color:var(--pos)} .st.pot b{color:var(--acc)}
-.st.pot .bar{height:3px;border-radius:2px;background:var(--line);margin-top:3px;overflow:hidden}
-.st.pot .bar i{display:block;height:100%;background:var(--acc)}
-.meta{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:8px;color:var(--muted);font-size:12.5px;align-items:center}
-.meta .ic{display:inline-flex;align-items:center;gap:3px}
-.meta svg{width:14px;height:14px;opacity:.8}
-.meta .sp{flex:1}
-.meta a{font-weight:500}
-.auth{grid-column:1/-1;font-size:12.5px;margin-top:2px}
-.auth summary{cursor:pointer;color:var(--acc-ink);list-style:none;display:inline}
-.auth summary::-webkit-details-marker{display:none}
-.auth .al{display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:6px}
+/* Today Niches & Charts */
+.today-grid{display:grid;grid-template-columns:1.3fr 1fr;gap:14px;margin-bottom:18px}
+.niche-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:14px}
+.niche-item{background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:9px 11px;display:flex;align-items:center;gap:8px;cursor:pointer;transition:.15s}
+.niche-item:hover{border-color:var(--acc)}
+.niche-item b{font-size:13px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.niche-item .cnt{font-weight:700;color:#fff}
+.niche-item .pct{font-size:11.5px;font-weight:600}
+.bars{display:flex;align-items:flex-end;gap:4px;height:150px;padding:14px 16px 8px}
+.bar-col{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;height:100%;justify-content:flex-end}
+.bar-fill{width:100%;min-height:3px;border-radius:4px 4px 0 0;background:var(--grad);transition:.2s}
+.bar-col:hover .bar-fill{filter:brightness(1.25)}
+.advice-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:18px}
+.advice-card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+.advice-tag{font-size:10.5px;font-weight:700;letter-spacing:.5px;color:#a9bbff;text-transform:uppercase;margin-bottom:6px}
+.advice-card h4{margin:0 0 6px;font-size:14px;color:#fff}
+.advice-card p{margin:0;font-size:12.5px;color:var(--muted)}
 
-/* таблица */
-.tbl{margin-top:10px;overflow-x:auto}
-table{width:100%;border-collapse:collapse;font-size:13px}
-th{position:sticky;top:0;background:var(--card);text-align:right;font-weight:500;color:var(--muted);padding:10px 8px;border-bottom:.5px solid var(--line);white-space:nowrap;cursor:pointer}
-th:nth-child(2),th:nth-child(3){text-align:left}
-td{padding:7px 8px;border-bottom:.5px solid var(--line);text-align:right;white-space:nowrap}
-td:nth-child(2),td:nth-child(3){text-align:left;white-space:normal}
-tr:hover td{background:var(--card2)}
-td .mini{width:34px;height:42px;border-radius:6px;object-fit:cover;background:var(--card2);display:block}
-td .t2{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;max-width:320px;color:var(--ink);font-weight:500}
-td .g2{color:var(--acc-ink);display:block;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-td small{color:var(--muted)}
-td.up{color:var(--pos);font-weight:600} td.pot{color:var(--acc);font-weight:700}
-th.on{color:var(--acc)}
+/* Shop Detail */
+.detail-grid{display:grid;grid-template-columns:380px minmax(0,1fr);gap:18px;align-items:start}
+.carousel{position:relative;border-radius:14px;overflow:hidden;background:#0d1018;border:1px solid var(--line);aspect-ratio:4/3}
+.carousel img{width:100%;height:100%;object-fit:cover;display:block}
+.car-nav{position:absolute;bottom:10px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:8px;background:rgba(11,13,20,.8);padding:4px 10px;border-radius:999px;font-size:12px}
+.car-nav button{background:none;border:0;color:#fff;cursor:pointer;font-weight:700;padding:0 4px}
+.stat-boxes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0}
+.stat-box{background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.stat-box b{display:block;font-size:17px;color:#fff}
+.stat-box span{font-size:11.5px;color:var(--muted)}
+.svg-chart{width:100%;height:190px;display:block}
 
-.more{display:flex;justify-content:center;padding:16px}
-.empty{padding:40px 16px;text-align:center;color:var(--muted)}
+/* Modal */
+.modal-bg{position:fixed;inset:0;z-index:100;background:rgba(5,7,12,.72);backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:16px}
+.modal{width:min(640px,100%);max-height:88vh;background:#131622;border:1px solid rgba(255,255,255,.14);border-radius:16px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,.6)}
+.modal-hd{padding:14px 18px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px}
+.modal-hd h3{margin:0;font-size:16px;flex:1}
+.modal-bd{padding:16px 18px;overflow:auto;display:flex;flex-direction:column;gap:14px}
+.modal-ft{padding:12px 18px;border-top:1px solid var(--line);display:flex;gap:10px;justify-content:flex-end;background:var(--card2)}
+.fsec{border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.fsec-hd{width:100%;padding:11px 14px;background:var(--card2);border:0;color:#fff;font-weight:600;display:flex;justify-content:space-between;cursor:pointer;text-align:left}
+.fsec-bd{padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+.chips-wrap{display:flex;flex-wrap:wrap;gap:6px}
+.f-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.switch-row{display:flex;align-items:center;justify-content:space-between;padding:4px 0;font-size:13px}
+.switch-row input{width:18px;height:18px;accent-color:var(--acc)}
 
-/* экраны входа и оплаты */
-.hero{max-width:880px;margin:28px auto;padding:0 16px}
-.hero .panel{padding:32px}
-.hero h1{margin:0 0 10px;font-size:28px;line-height:1.2;letter-spacing:-.4px}
-.hero p.lead{margin:0 0 22px;color:var(--muted);font-size:16px}
-.feat{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:22px 0}
-.feat div{background:var(--card2);border-radius:10px;padding:14px}
-.feat b{display:block;margin-bottom:4px}
-.feat span{color:var(--muted);font-size:13px}
-.note{color:var(--muted);font-size:13px;margin-top:12px}
-.price{font-size:30px;font-weight:700;letter-spacing:-.5px}
-.price small{font-size:15px;color:var(--muted);font-weight:400}
-.form{display:grid;gap:12px;max-width:420px;margin-top:16px}
-.form input[type=email]{height:44px;border-radius:10px;border:.5px solid var(--line);background:var(--card2);padding:0 12px;outline:0}
-.form input[type=email]:focus{border-color:var(--acc)}
-.form label{display:flex;gap:10px;align-items:flex-start;font-size:13px;color:var(--muted);cursor:pointer}
-.form label input{margin-top:2px;width:18px;height:18px;accent-color:var(--acc);flex:none}
-.err{color:var(--neg);font-size:13px;min-height:18px}
-
-/* лист аккаунта */
-.sheet{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.4);display:none;align-items:flex-start;justify-content:center;padding:70px 16px 16px}
-.sheet.on{display:flex}
-.sheet .panel{width:100%;max-width:440px;padding:20px;max-height:calc(100vh - 90px);overflow:auto}
-.sheet h2{margin:0 0 4px;font-size:18px}
-.row{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:.5px solid var(--line)}
-.row span{color:var(--muted)}
-.x{float:right;border:0;background:none;font-size:22px;line-height:1;color:var(--muted);cursor:pointer;padding:0 4px}
-.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#2c2d2e;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;z-index:60;display:none;max-width:calc(100% - 32px)}
-.trialbar{background:var(--acc-soft);color:var(--acc-ink);font-size:13px;text-align:center;padding:8px 16px}
-.trialbar a{font-weight:600}
-footer{max-width:1240px;margin:8px auto 32px;padding:0 16px;color:var(--muted);font-size:12.5px;display:flex;gap:14px;flex-wrap:wrap}
-footer a{color:var(--muted)}
-
-@media (max-width:980px){
-  .wrap{grid-template-columns:minmax(0,1fr)}
-  .side{position:static;display:none} .side.open{display:block}
-  .filters-btn{display:inline-flex}
-  .kpis{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:12px}
-  .kpi:nth-child(4){border-left:0}
+@media(max-width:1160px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}.today-grid,.detail-grid{grid-template-columns:1fr}}
+@media(max-width:860px){
+  .layout{grid-template-columns:1fr}
+  .sidebar{position:fixed;left:-260px;top:0;bottom:0;width:250px;transition:.2s}
+  .sidebar.open{left:0}
+  .mob-menu{display:inline-flex}
+  .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .advice-grid{grid-template-columns:1fr}
 }
-@media (max-width:560px){
-  .wrap{padding:10px}
-  .list{grid-template-columns:1fr}
-  .kpis{grid-template-columns:repeat(2,minmax(0,1fr))} .kpi:nth-child(3),.kpi:nth-child(5){border-left:0} .kpi:nth-child(4){border-left:.5px solid var(--line)}
-  .stats{grid-template-columns:repeat(5,minmax(0,1fr))} .st{padding:0 5px} .st b{font-size:14px} .st span{font-size:10.5px}
-  .feat{grid-template-columns:1fr} .hero .panel{padding:22px} .hero h1{font-size:23px}
-  .plan{display:none} .me span{display:none}
-}
-.extbar{background:linear-gradient(90deg,#0077ff,#3f8ae0);color:#fff;font-size:14px}
-.extbar-in{max-width:1240px;margin:auto;padding:9px 16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-.extbar b{font-weight:600}.extbar span{flex:1;min-width:220px;opacity:.95}
-.extbar a.go{display:inline-flex;align-items:center;gap:6px;background:#fff;color:#0077ff;font-weight:600;height:32px;padding:0 14px;border-radius:8px;text-decoration:none;white-space:nowrap}
-.extbar a.go:hover{background:#e5f1ff;text-decoration:none}
-.extbar button{border:0;background:none;color:#fff;opacity:.75;font-size:20px;line-height:1;cursor:pointer;padding:0 4px}.extbar button:hover{opacity:1}
-.rest-h{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:22px 2px 0;padding-top:14px;border-top:1px solid #dce1e6;font-size:15px}.rest-h span{color:#818c99;font-size:13px}
+@media(max-width:520px){.grid{grid-template-columns:1fr}.content{padding:14px}}
 </style>
-<link rel="stylesheet" href="/common/glass.css?v=1">
 </head>
 <body>
-<header class="top"><div class="top-in">
-  <a class="logo" href="/app/" target="_self"><i style="background:none"><img src="/icon.png" width="30" height="30" alt="" style="display:block;border-radius:9px"></i>Радар шопсов</a>
-  <a class="btn ghost sm" id="mycab" href="/app/my/" hidden>Мой кабинет</a>
-  <a class="btn ghost sm" id="admcab" href="/app/admin/" hidden>Все пользователи</a>
-  <div class="sp"></div>
-  <div class="plan" id="plan"></div>
-  <div id="who"></div>
-</div></header>
-<div class="extbar" id="extbar"><div class="extbar-in"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex:none"><path d="M12 3v12M7 10l5 5 5-5M4 19h16"/></svg><span><b>Расширение «Шопс Радар» для VK AdBlogger</b> — доход, клики и заказы по каждому шопсу, свободные места в группах и вся статистика в личном кабинете.</span><a class="go" href="/app/my/">Установить бесплатно</a><button id="extx" title="Скрыть" aria-label="Скрыть">×</button></div></div>
-<div class="trialbar" id="trialbar" hidden></div>
-<div id="root"><div class="empty">Загрузка…</div></div>
-<footer><span>© 2026 Радар шопсов</span><a href="/oferta.html">Оферта</a><a href="/privacy.html">Политика конфиденциальности</a><span id="upd"></span></footer>
+<div class="layout">
+  <aside class="sidebar" id="sidebar">
+    <a class="brand" href="#/today">
+      <img src="/icon.png" alt="">
+      <span>Радар шопсов</span>
+      <span class="badge">PRO</span>
+    </a>
+    <nav class="nav" id="nav">
+      <a href="#/today" data-route="today">📊 Сегодня</a>
+      <a href="#/shops" data-route="shops">🔥 Шопсы</a>
+      <a href="#/products" data-route="products">📦 Товары</a>
+      <a href="#/my" data-route="my">💼 Мои шопсы <span class="pill-new">AdBlogger</span></a>
+      <a href="#/favorites" data-route="favorites">❤️ Избранное</a>
+      <a href="#/profile" data-route="profile">⚙️ Профиль и Расширение</a>
+      <a href="/admin/" target="_blank">🔑 API и Админка ↗</a>
+    </nav>
+    <div class="side-foot">
+      <div class="side-stat" id="sideStat">Загрузка базы…</div>
+      <a class="btn sec sm" href="/extension/radarshops-extension.zip" download>⬇ Расширение Chrome</a>
+    </div>
+  </aside>
 
-<div class="sheet" id="sheet"><div class="panel" id="sheetBody"></div></div>
-<div class="toast" id="toast"></div>
+  <div class="main-col">
+    <header class="topbar">
+      <button class="mob-menu" id="mobMenu">☰</button>
+      <h1 id="pageTitle">Сегодня</h1>
+      <div class="sp"></div>
+      <button class="btn sec sm" id="refreshBtn">⟳ Обновить</button>
+    </header>
+    <main class="content" id="view"></main>
+  </div>
+</div>
+
+<div class="modal-bg" id="filterModal" hidden>
+  <div class="modal">
+    <div class="modal-hd">
+      <h3>Фильтры — Шопсы</h3>
+      <button class="btn sec sm" id="closeFilter">✕</button>
+    </div>
+    <div class="modal-bd">
+      <div class="fsec">
+        <button class="fsec-hd" type="button" onclick="this.nextElementSibling.hidden=!this.nextElementSibling.hidden"><span>Артикул, просмотры, цена, остаток и категория</span><span>▾</span></button>
+        <div class="fsec-bd">
+          <input class="inp" id="fSku" placeholder="Артикул Ozon (например, 3058597711)">
+          <div>
+            <div style="font-size:12px;color:var(--muted);margin-bottom:6px">Просмотры</div>
+            <div class="chips-wrap" id="fViewsChips">
+              <button type="button" class="tab-btn on" data-vmin="0">Любые</button>
+              <button type="button" class="tab-btn" data-vmin="10000">От 10 тыс.</button>
+              <button type="button" class="tab-btn" data-vmin="100000">От 100 тыс.</button>
+              <button type="button" class="tab-btn" data-vmin="500000">От 500 тыс.</button>
+              <button type="button" class="tab-btn" data-vmin="1000000">От 1 млн</button>
+            </div>
+          </div>
+          <div class="f-row">
+            <input class="inp" id="fPriceMin" type="number" placeholder="Цена от, ₽">
+            <input class="inp" id="fPriceMax" type="number" placeholder="Цена до, ₽">
+          </div>
+          <input class="inp" id="fMinStock" type="number" placeholder="Остаток на Ozon (MPSTATS) от, шт. (напр. 700)">
+          <div>
+            <div style="font-size:12px;color:var(--muted);margin-bottom:6px">Категория</div>
+            <select class="inp" id="fCategory" style="width:100%"><option value="">Любая категория</option></select>
+          </div>
+          <label class="switch-row"><span>Только с известной ценой</span><input type="checkbox" id="fOnlyPrice"></label>
+          <label class="switch-row"><span>Со скидкой (есть старая цена)</span><input type="checkbox" id="fOnlyDiscount"></label>
+        </div>
+      </div>
+
+      <div class="fsec">
+        <button class="fsec-hd" type="button" onclick="this.nextElementSibling.hidden=!this.nextElementSibling.hidden"><span>Канал и реакция аудитории</span><span>▾</span></button>
+        <div class="fsec-bd">
+          <div style="font-size:12px;color:var(--muted)">Размер канала (подписчики)</div>
+          <div class="chips-wrap" id="fSubsChips">
+            <button type="button" class="tab-btn on" data-min="0" data-max="0">Любой</button>
+            <button type="button" class="tab-btn" data-min="0" data-max="200">до 200</button>
+            <button type="button" class="tab-btn" data-min="200" data-max="500">200–500</button>
+            <button type="button" class="tab-btn" data-min="500" data-max="1000">500–1000</button>
+            <button type="button" class="tab-btn" data-min="1000" data-max="10000">1–10 тыс.</button>
+            <button type="button" class="tab-btn" data-min="10000" data-max="100000">10–100 тыс.</button>
+            <button type="button" class="tab-btn" data-min="100000" data-max="0">от 100 тыс.</button>
+          </div>
+          <div style="font-size:12px;color:var(--muted);margin-top:4px">Реакция аудитории (ERR)</div>
+          <div class="chips-wrap" id="fReactChips">
+            <button type="button" class="tab-btn on" data-react="">Любая</button>
+            <button type="button" class="tab-btn" data-react="слабая">Слабая</button>
+            <button type="button" class="tab-btn" data-react="средняя">Средняя</button>
+            <button type="button" class="tab-btn" data-react="высокая">Высокая</button>
+            <button type="button" class="tab-btn" data-react="огонь">Огонь 🔥</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="fsec">
+        <button class="fsec-hd" type="button" onclick="this.nextElementSibling.hidden=!this.nextElementSibling.hidden"><span>Динамика, источник и Чарт</span><span>▾</span></button>
+        <div class="fsec-bd">
+          <div style="font-size:12px;color:var(--muted)">Динамика</div>
+          <div class="chips-wrap" id="fShowChips">
+            <button type="button" class="tab-btn on" data-show="">Все</button>
+            <button type="button" class="tab-btn" data-show="growing">Растущие</button>
+            <button type="button" class="tab-btn" data-show="hot">Горячие 🔥</button>
+          </div>
+          <label class="switch-row"><span>Только группы из Шопс Чарта</span><input type="checkbox" id="fChart"></label>
+        </div>
+      </div>
+    </div>
+    <div class="modal-ft">
+      <button class="btn sec" id="resetFilterBtn">Сбросить</button>
+      <button class="btn" id="applyFilterBtn">Применить фильтры</button>
+    </div>
+  </div>
+</div>
 
 <script>
 "use strict";
-const $=id=>document.getElementById(id);
-const VK='https://vk.com/';
-const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
-const sp=n=>String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g,' ');
-function fmt(n){n=+n||0;const a=Math.abs(n);
-  if(a>=1e6)return (n/1e6).toFixed(a>=1e7?0:1).replace('.',',').replace(',0','')+'M';
-  if(a>=1e4)return Math.round(n/1e3)+'K';
-  if(a>=1e3)return (n/1e3).toFixed(1).replace('.',',').replace(',0','')+'K';
-  return String(Math.round(n))}
-const ages=h=>h<1?Math.max(1,Math.round(h*60))+' мин':h<48?Math.round(h)+' ч':Math.round(h/24)+' дн';
-const plural=(n,a,b,c)=>{n=Math.abs(n)%100;const m=n%10;return n>10&&n<20?c:m>1&&m<5?b:m===1?a:c};
-const dateStr=t=>new Date(t*1000).toLocaleDateString('ru-RU',{day:'numeric',month:'long'});
-function toast(t,ms=3500){const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(e._t);e._t=setTimeout(()=>e.style.display='none',ms)}
-async function api(path,body,signal){
-  const o=body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),credentials:'same-origin'}:{credentials:'same-origin'};
-  if(signal)o.signal=signal;
-  const r=await fetch(path,o);let j={};try{j=await r.json()}catch(e){}
-  return {status:r.status,data:j}}
-
-const I={
-  eye:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>',
-  like:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20s-7-4.4-9-8.6C1.6 8.3 3.5 5 6.8 5c2 0 3.4 1.2 5.2 3 1.8-1.8 3.2-3 5.2-3 3.3 0 5.2 3.3 3.8 6.4-2 4.2-9 8.6-9 8.6z"/></svg>',
-  com:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>',
-  rep:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 5l7 7-7 7M21 12H9a6 6 0 0 0-6 6"/></svg>',
-  clock:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
-  users:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="4"/><path d="M2 21a7 7 0 0 1 14 0M17 4a4 4 0 0 1 0 8M22 21a7 7 0 0 0-4-6.3"/></svg>',
-  grid:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>',
-  table:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M3 12h18M3 18h18"/></svg>',
-  search:'<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>',
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const num = (x) => Math.round(Number(x) || 0).toLocaleString("ru-RU");
+const rub = (x) => num(x) + " ₽";
+const fmtCompact = (n) => {
+  n = Number(n) || 0;
+  if (n >= 1000000) return (n / 1000000).toFixed(1).replace(".0", "") + " млн";
+  if (n >= 1000) return (n / 1000).toFixed(1).replace(".0", "") + " тыс.";
+  return String(n);
+};
+const ago = (ts) => {
+  if (!ts) return "—";
+  const h = Math.max(0, (Date.now() / 1000 - ts) / 3600);
+  if (h < 1) return Math.max(1, Math.round(h * 60)) + " мин назад";
+  if (h < 24) return Math.round(h) + " ч назад";
+  return Math.round(h / 24) + " дн назад";
 };
 
-let ME=null,STATS=null;
-const DEF={tab:'all',sort:'p',age:0,mem:0,stock_on:0,min_stock:1,price_on:0,max_price:1000,hot:0,viral:0,chart:0,q:'',view:'cards'};
-let F=Object.assign({},DEF);
-let rawRows=[],rawRest=[],rows=[],authors={},page=1,total=0,loading=false;
-/* «остальные»: если галочки дали мало шопсов, ниже идут прочие с теми же возрастом/подписчиками/поиском */
-let rest=[],restPage=0,restTotal=0;
-const hasFlags=()=>!!(F.hot||F.viral||F.chart||F.stock_on||F.price_on);
+const state = {
+  favs: { shops: [], products: [] },
+  categories: [],
+  shopsFilter: { q: "", day: "", kind: "", source: "", sort: "growth_hour", order: "desc", sku: "", views_min: 0, price_min: "", price_max: "", min_stock: "", category: "", only_price: false, only_discount: false, mem_min: 0, mem_max: 0, reaction: "", show: "", chart: false },
+  shopsList: [],
+  shopsTotal: 0,
+  shopsOffset: 0,
+  prodFilter: { q: "", sort: "potential", day: 0, only_stock: false },
+  prodList: [],
+};
 
-/* состояние фильтров живёт в адресе — ссылку можно сохранить или переслать */
-function readHash(){const h=new URLSearchParams(location.hash.slice(1));
-  for(const k in DEF){if(h.has(k))F[k]=typeof DEF[k]==='number'?(+h.get(k)||0):h.get(k)}
-  try{if(!h.has('view')){const v=localStorage.getItem('rs_view');if(v)F.view=v}}catch(e){}}
-function writeHash(){const h=new URLSearchParams();for(const k in DEF)if(F[k]!==DEF[k])h.set(k,F[k]);
-  history.replaceState(null,'','#'+h.toString())}
+async function api(url, opts) {
+  const r = await fetch(url, opts);
+  return r.json();
+}
 
-const TABS=[['all','Все шопсы'],['hot','Взлетают сейчас'],['viral','Вирусные'],['chart','Шопс Чарт'],['young','Молодые группы'],['fresh','Свежие']];
-const TABSET={all:{},hot:{hot:1,sort:'s'},viral:{viral:1,sort:'x'},chart:{chart:1,sort:'p'},young:{mem:1000,sort:'p'},fresh:{sort:'a',age:1}};
-const SORTS=[['p','По потенциалу'],['s','По скорости сейчас'],['v','По просмотрам'],['x','По вирусности'],['d','По средней скорости'],['l','По лайкам'],['a','Сначала новые']];
-const MEMS=[[0,'Любые'],[1000,'до 1 000'],[5000,'до 5 000'],[10000,'до 10 000'],[-100000,'от 100 000']];
+function stockBadge(stock) {
+  if (stock === null || stock === undefined) return `<span class="stock-pill stock-no">Остаток: —</span>`;
+  const n = Number(stock);
+  if (n <= 0) return `<span class="stock-pill stock-zero">0 шт.</span>`;
+  return `<span class="stock-pill stock-ok">${n >= 700 ? "700+" : num(n)} шт.</span>`;
+}
 
-function renderShell(){
-  $('root').innerHTML=`
-  <div class="wrap">
-    <aside class="panel side" id="side">
-      <h3>Возраст шопса</h3>
-      <div class="grp"><select id="f-age">${[0,1,2,3,4,5,6,7,8,9,10,12,14,21,30].map(d=>`<option value="${d}">${d?'не старше '+d+' '+plural(d,'дня','дней','дней'):'любой (до 30 дней)'}</option>`).join('')}</select></div>
-      <h3>Подписчиков у группы</h3>
-      <div class="grp"><div class="seg" id="f-mem">${MEMS.map(([v,t])=>`<button data-v="${v}">${t}</button>`).join('')}</div></div>
-      <div class="sep"></div>
-      <label class="chk"><input type="checkbox" id="f-stock-on"><span>Остаток товара</span></label>
-      <div style="display:flex;align-items:center;gap:8px;padding:2px 16px 6px 44px">
-        <span style="color:var(--muted);font-size:13px">от</span>
-        <input id="f-min-stock" type="number" min="0" max="10000" step="1" placeholder="1" style="width:90px;padding:6px 8px;border-radius:8px;border:1px solid var(--line);background:var(--card2);color:var(--ink);font-size:13px">
-        <span style="color:var(--muted);font-size:13px">шт.</span>
+function shopCardHtml(s, idx) {
+  const isFav = state.favs.shops.includes(s.url);
+  const sku = s.sku || s.akey || "";
+  return `
+    <article class="card">
+      <div class="card-img" onclick="location.hash='#/shop?url=${encodeURIComponent(s.url)}'">
+        ${s.img ? `<img loading="lazy" src="${esc(s.img)}" alt="">` : ""}
+        <span class="rank-badge">#${idx + 1}</span>
+        ${s.hot ? `<span class="hot-badge">Горячий</span>` : ""}
+        <button class="fav-btn ${isFav ? "on" : ""}" onclick="event.stopPropagation();toggleFav('shop','${esc(s.url)}',this)" title="В избранное">${isFav ? "♥" : "♡"}</button>
       </div>
-      <label class="chk"><input type="checkbox" id="f-price-on"><span>Цена на товар</span></label>
-      <div style="display:flex;align-items:center;gap:8px;padding:2px 16px 6px 44px">
-        <span style="color:var(--muted);font-size:13px">до</span>
-        <input id="f-max-price" type="number" min="0" max="1000000" step="10" placeholder="1000" style="width:90px;padding:6px 8px;border-radius:8px;border:1px solid var(--line);background:var(--card2);color:var(--ink);font-size:13px">
-        <span style="color:var(--muted);font-size:13px">₽</span>
-      </div>
-      <div class="sep"></div>
-      <label class="chk"><input type="checkbox" id="f-hot"><span>Взлетает сейчас<small>скорость ≥ 300/ч и в 2 раза выше обычной</small></span></label>
-      <label class="chk"><input type="checkbox" id="f-viral"><span>Вирусные<small>просмотров в 10+ раз больше, чем подписчиков</small></span></label>
-      <label class="chk"><input type="checkbox" id="f-chart"><span>Группы из Шопс Чарта<small>топ-1500 VK AdBlogger по выручке</small></span></label>
-      <div class="sep"></div>
-      <button class="btn sec sm reset" id="f-reset">Сбросить фильтры</button>
-    </aside>
-    <main>
-      <section class="panel">
-        <div class="kpis" id="kpis"></div>
-      </section>
-      <section class="panel" style="margin-top:12px">
-        <div class="tabs" id="tabs">${TABS.map(([k,t])=>`<button data-t="${k}">${t}</button>`).join('')}</div>
-        <div class="tool">
-          <button class="btn sec filters-btn" id="fbtn">Фильтры</button>
-          <div class="search">${I.search}<input id="q" type="search" placeholder="Товар, текст поста, группа или артикул"></div>
-          <select id="sort">${SORTS.map(([k,t])=>`<option value="${k}">${t}</option>`).join('')}</select>
-          <div class="view"><button data-v="cards" title="Карточки">${I.grid}</button><button data-v="table" title="Таблица">${I.table}</button></div>
-          <a class="btn ghost sm" href="/auth/api/csv" title="Все шопсы за последние 24 часа">CSV за сутки</a>
+      <div class="card-body">
+        <div class="card-title" onclick="location.hash='#/shop?url=${encodeURIComponent(s.url)}'">${esc(s.title || s.head || "Шопс")}</div>
+        <div class="card-grp">${esc(s.grp || "Сообщество")} · ${fmtCompact(s.members)} подп.</div>
+        <div class="card-metrics">
+          ${s.price > 0 ? `<span class="price-tag">${rub(s.price)}</span>` : ""}
+          ${stockBadge(s.stock)}
+          <span class="num" style="color:#cbd5e1">👁 ${fmtCompact(s.views)}</span>
+          <span class="growth-pill num">+${fmtCompact(s.sn)}/ч</span>
         </div>
-        <div class="count" id="count"></div>
-      </section>
-      <div id="list"></div>
-      <div class="more" id="more"></div>
-    </main>
-  </div>`;
-  $('f-age').onchange=e=>{F.age=+e.target.value;F.tab='all';load()};
-  $('f-mem').onclick=e=>{const b=e.target.closest('button');if(!b)return;F.mem=+b.dataset.v;F.tab='all';load()};
-  ['hot','viral','chart'].forEach(k=>$('f-'+k).onchange=e=>{F[k]=e.target.checked?1:0;F.tab='all';load()});
-  $('f-stock-on').onchange=e=>{F.stock_on=e.target.checked?1:0;F.tab='all';load()};
-  let stTimer;
-  $('f-min-stock').oninput=e=>{
-    clearTimeout(stTimer);
-    F.min_stock=Math.max(0,parseInt(e.target.value||'0',10)||0);
-    if(F.stock_on)stTimer=setTimeout(()=>{F.tab='all';load()},350);
-  };
-  $('f-min-stock').onkeydown=e=>{if(e.key==='Enter'){clearTimeout(stTimer);F.min_stock=Math.max(0,parseInt(e.target.value||'0',10)||0);if(F.stock_on){F.tab='all';load()}}};
-  $('f-price-on').onchange=e=>{F.price_on=e.target.checked?1:0;F.tab='all';load()};
-  let prTimer;
-  $('f-max-price').oninput=e=>{
-    clearTimeout(prTimer);
-    F.max_price=Math.max(0,parseInt(e.target.value||'0',10)||0);
-    if(F.price_on)prTimer=setTimeout(()=>{F.tab='all';load()},350);
-  };
-  $('f-max-price').onkeydown=e=>{if(e.key==='Enter'){clearTimeout(prTimer);F.max_price=Math.max(0,parseInt(e.target.value||'0',10)||0);if(F.price_on){F.tab='all';load()}}};
-  $('f-reset').onclick=()=>{F=Object.assign({},DEF,{view:F.view});load()};
-  $('tabs').onclick=e=>{const b=e.target.closest('button');if(!b)return;F=Object.assign({},DEF,{view:F.view,q:F.q},TABSET[b.dataset.t],{tab:b.dataset.t});load()};
-  $('sort').onchange=e=>{F.sort=e.target.value;load()};
-  let qt;$('q').oninput=e=>{clearTimeout(qt);qt=setTimeout(()=>{F.q=e.target.value.trim();load()},350)};
-  document.querySelector('.view').onclick=e=>{const b=e.target.closest('button');if(!b)return;F.view=b.dataset.v;try{localStorage.setItem('rs_view',F.view)}catch(_){}syncUI();draw()};
-  $('fbtn').onclick=()=>$('side').classList.toggle('open');
-  $('list').addEventListener('click',e=>{const th=e.target.closest('th[data-s]');if(th){F.sort=th.dataset.s;load()}});
+        <div class="card-foot">
+          <span>${ago(s.date)} · ${esc(s.reaction || "слабая")}</span>
+          ${sku ? `<button class="auth-chip" onclick="event.stopPropagation();openProductFilter('${esc(sku)}')">👥 ${s.n_auth || 1}</button>` : ""}
+        </div>
+      </div>
+    </article>`;
 }
 
-function syncUI(){
-  $('f-age').value=F.age;
-  document.querySelectorAll('#f-mem button').forEach(b=>b.classList.toggle('on',+b.dataset.v===F.mem));
-  ['hot','viral','chart'].forEach(k=>$('f-'+k).checked=!!F[k]);
-  $('f-stock-on').checked=!!F.stock_on;
-  if(document.activeElement!==$('f-min-stock'))$('f-min-stock').value=F.min_stock;
-  $('f-price-on').checked=!!F.price_on;
-  if(document.activeElement!==$('f-max-price'))$('f-max-price').value=F.max_price;
-  document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===F.tab));
-  $('sort').value=F.sort;
-  if(document.activeElement!==$('q'))$('q').value=F.q;
-  document.querySelectorAll('.view button').forEach(b=>b.classList.toggle('on',b.dataset.v===F.view));
-}
-
-function renderKpis(){
-  const s=(STATS&&STATS.stats)||{};
-  const k=[[s.shops_24h,'новых шопсов за 24 ч'],[s.authors_24h,'авторов за 24 ч'],[s.tracked,'шопсов в замерах (до 20 дней)'],[s.groups,'групп в базе'],[s.chart_groups,'групп из Шопс Чарта']];
-  $('kpis').innerHTML=k.map(([v,t])=>`<div class="kpi"><b class="num">${v!=null?sp(v):'—'}</b><span>${t}</span></div>`).join('');
-  if(STATS&&STATS.updated)$('upd').textContent='Данные обновлены '+new Date(STATS.updated*1000).toLocaleString('ru-RU',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'});
-}
-
-function tags(x){
-  const t=[];
-  if(x.hot)t.push('<span class="tag hot" title="скорость сейчас ≥ 300/ч и в 2+ раза выше средней">Взлетает</span>');
-  if(x.chart)t.push(`<span class="tag chart" title="Место группы в Шопс Чарте VK AdBlogger (этап ${esc(x.chart_stage)})">Шопс Чарт #${x.chart}</span>`);
-  if(x.viral>=10)t.push(`<span class="tag vir" title="просмотров в ${fmt(x.viral)} раз больше, чем подписчиков у группы">Вирусный ×${fmt(x.viral)}</span>`);
-  if(x.members>0&&x.members<=1000)t.push('<span class="tag young" title="у группы до 1 000 подписчиков">Молодая группа</span>');
-  if(x.age_h>480)t.push('<span class="tag old" title="старше 20 дней: статистику больше не обновляем, показан последний замер">архив</span>');
-  return t.join('');
-}
-function speedCell(x){
-  if(x.measures>=2&&x.age_h<=480)return `<div class="st up"><b class="num">+${fmt(x.sn)}</b><span>в час</span></div>`;
-  return `<div class="st"><b class="num">${fmt(x.sd)}</b><span>в час, ср.</span></div>`;
-}
-const owner=u=>{const m=u.match(/(?:wall|clip)(-?)(\d+)_/);return m?(m[1]?'club':'id')+m[2]:''};
-/* разгон: ×N к обычному активному шопсу; от 10 — целым числом */
-const bst=b=>b?'×'+(b>=10?fmt(Math.round(b)):String(b).replace('.',',')):'—';
-const stockText=x=>{
-  if(x.stock!==null&&x.stock!==undefined)return 'Остаток: '+(x.stock>=700?'700+':fmt(x.stock))+' шт.';
-  return x.stock_updated_at?'Остаток: нет данных':'Остаток: —';
+window.openProductFilter = (sku) => {
+  state.shopsFilter.sku = sku;
+  location.hash = "#/shops?product=" + encodeURIComponent(sku);
 };
-const priceText=x=>{
-  if(x.price>0)return 'Цена: '+sp(x.price)+' ₽';
-  return x.stock_updated_at?'Цена: нет данных':'Цена: —';
-};
-const stockTd=x=>{
-  if(x.stock!==null&&x.stock!==undefined)return x.stock>=700?'700+':fmt(x.stock);
-  return x.stock_updated_at?'нет данных':'—';
-};
-const priceTd=x=>{
-  if(x.price>0)return sp(x.price)+' ₽';
-  return x.stock_updated_at?'нет данных':'—';
-};
-function card(x){
-  const title=x.title||x.head||'Шопс';
-  const au=authors[x.akey]||[];
-  const er=x.views?((x.likes+x.comments+x.reposts)/x.views*100):0;
-  return `<article class="shop">
-  <a class="th" href="${esc(VK+x.url)}" target="_blank" rel="noopener">${x.img?`<img loading="lazy" src="${esc(x.img)}" alt="">`:''}</a>
-  <div class="hd">
-    <a class="ttl" href="${esc(VK+x.url)}" target="_blank" rel="noopener">${esc(title)}</a>
-    <div class="by"><a href="${esc(VK+owner(x.url))}" target="_blank" rel="noopener" title="${esc(x.grp)}">${esc(x.grp)}</a><span class="num">· ${fmt(x.members)} подп.</span></div>
-    <div class="tags">${tags(x)}</div>
-  </div>
-  <div class="stats">
-    <div class="st"><b class="num">${fmt(x.views)}</b><span>просмотров</span></div>
-    ${speedCell(x)}
-    <div class="st" title="Разгон: во сколько раз пост сейчас набирает просмотры быстрее обычного активного шопса"><b class="num">${bst(x.boost)}</b><span>разгон</span></div>
-    <div class="st"><b class="num">${x.viral?'×'+fmt(x.viral):'—'}</b><span>к подписч.</span></div>
-    <div class="st pot" title="Потенциал 0–100: просмотры в час (до 35), разгон к рынку (20), вирусность (15), свежесть, число авторов, рейтинг товара (по 10)"><b class="num">${x.pot}</b><span>потенциал</span><div class="bar"><i style="width:${Math.min(100,x.pot)}%"></i></div></div>
-  </div>
-  <div class="meta">
-    <span class="ic" title="лайки">${I.like}${fmt(x.likes)}</span>
-    <span class="ic" title="комментарии">${I.com}${fmt(x.comments)}</span>
-    <span class="ic" title="репосты">${I.rep}${fmt(x.reposts)}</span>
-    <span class="ic" title="вовлечённость: (лайки + комментарии + репосты) / просмотры">ER ${er.toFixed(1).replace('.',',')}%</span>
-    <span class="ic" title="опубликован ${esc(new Date(x.date*1000).toLocaleString('ru-RU'))}">${I.clock}${ages(x.age_h)}</span>
-    ${x.rating?`<span>★ ${String(x.rating).replace('.',',')}</span>`:''}
-    <span class="sp"></span>
-    ${/^\d+$/.test(x.sku)?`<a href="https://ozon.ru/product/${x.sku}" target="_blank" rel="noopener">Ozon</a>`:''}
-    <a href="${esc(VK+x.url)}" target="_blank" rel="noopener">Пост</a>
-  </div>
-  ${/^\d+$/.test(x.sku)?`<div class="meta" style="margin-top:4px"><span class="ic" title="Суммарно на всех складах (FBO+FBS, обновляется раз в сутки)">${stockText(x)}</span><span class="ic" title="Актуальная цена (обновляется раз в сутки)">${priceText(x)}</span></div>`:''}
-  ${x.n_auth>1?`<details class="auth"><summary>${I.users.replace('<svg','<svg width="13" height="13" style="vertical-align:-2px"')} Этот товар у ${x.n_auth} ${plural(x.n_auth,'автора','авторов','авторов')}</summary><div class="al">${au.map(a=>`<a href="${esc(VK+a[1])}" target="_blank" rel="noopener">${esc(a[0])}</a>`).join('')}</div></details>`:''}
-</article>`}
 
-function table(rows){
-  const H=[['','',''],['Публикация','',''],['Группа','',''],['Возраст','a',''],['Просмотры','v',''],['В час','s',''],['Разгон','',''],['К подп.','x',''],['Остаток','',''],['Цена','',''],['Лайки','l',''],['Комм.','',''],['Репосты','',''],['Потенц.','p','']];
-  return `<div class="panel tbl"><table><thead><tr>${H.map(([t,s])=>`<th${s?` data-s="${s}"`:''} class="${F.sort===s?'on':''}">${t}</th>`).join('')}</tr></thead><tbody>${rows.map(x=>{
-    const fresh=x.measures>=2&&x.age_h<=480;
-    return `<tr><td><a href="${esc(VK+x.url)}" target="_blank" rel="noopener">${x.img?`<img class="mini" loading="lazy" src="${esc(x.img)}" alt="">`:'<span class="mini"></span>'}</a></td>
-    <td><a class="t2" href="${esc(VK+x.url)}" target="_blank" rel="noopener">${esc(x.title||x.head||'Шопс')}</a><div class="tags">${tags(x)}</div></td>
-    <td><span class="g2" title="${esc(x.grp)}">${esc(x.grp)}</span><small class="num">${fmt(x.members)} подп.</small></td>
-    <td class="num">${ages(x.age_h)}</td><td class="num">${fmt(x.views)}</td>
-    <td class="num ${fresh?'up':''}">${fresh?'+'+fmt(x.sn):'~'+fmt(x.sd)}</td>
-    <td class="num">${bst(x.boost)}</td><td class="num">${x.viral?'×'+fmt(x.viral):'—'}</td>
-    <td class="num">${/^\d+$/.test(x.sku)?stockTd(x):'—'}</td>
-    <td class="num">${/^\d+$/.test(x.sku)?priceTd(x):'—'}</td>
-    <td class="num">${fmt(x.likes)}</td><td class="num">${fmt(x.comments)}</td><td class="num">${fmt(x.reposts)}</td><td class="num pot">${x.pot}</td></tr>`}).join('')}</tbody></table></div>`}
-
-function draw(){
-  if(!rows.length&&!rest.length){
-    $('list').innerHTML=loading?'<div class="panel empty" style="margin-top:10px">Загрузка…</div>':'<div class="panel empty" style="margin-top:10px">Под эти фильтры шопсов нет. Попробуйте расширить возраст или убрать часть галочек.</div>';
-  }else{
-    const block=rs=>!rs.length?'':F.view==='table'?table(rs):`<div class="list">${rs.map(card).join('')}</div>`;
-    const sortName=(SORTS.find(x=>x[0]===F.sort)||SORTS[0])[1].toLowerCase();
-    const sep=rest.length?`<div class="rest-h"><b>Остальные шопсы</b><span>${rows.length?'не подходят под галочки':'под галочки шопсов нет'} · ${esc(sortName)} · ${sp(restTotal)}</span></div>`:'';
-    $('list').innerHTML=block(rows)+sep+block(rest);
+window.toggleFav = async (kind, key, btn) => {
+  const res = await api("/auth/api/radar/favorites", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ kind, key }),
+  }).catch(() => null);
+  if (res && res.ok) {
+    state.favs = { shops: res.shops || [], products: res.products || [] };
+    if (btn) {
+      btn.classList.toggle("on", res.added);
+      btn.textContent = res.added ? "♥" : "♡";
+    }
   }
-  const left=rows.length<total?total-rows.length:hasFlags()?restTotal-rest.length:0;
-  const step=Math.min(40,left);
-  $('more').innerHTML=step>0?`<button class="btn sec lg" id="moreBtn">Показать ещё · ${sp(step)} (осталось ${sp(left)})</button>`:'';
-  if($('moreBtn'))$('moreBtn').onclick=()=>load(true);
-}
+};
 
-let activeCtrl=null,reqSeq=0;
-async function load(append){
-  if(append&&loading)return;
-  if(append&&rows.length>=total&&hasFlags())return loadRest();
-  if(!append){
-    if(activeCtrl)try{activeCtrl.abort()}catch(_){}
-    page=1;rows=[];rest=[];restPage=0;restTotal=0;
-    $('list').innerHTML='';$('more').innerHTML='';
-    writeHash();syncUI();$('count').textContent='Загрузка…';
-  }else page++;
-  const seq=++reqSeq;
-  activeCtrl=typeof AbortController!=='undefined'?new AbortController():null;
-  loading=true;
-  const p=new URLSearchParams({sort:F.sort,age:F.age,mem:F.mem,page});
-  ['hot','viral','chart'].forEach(k=>F[k]&&p.set(k,1));
-  if(F.stock_on){p.set('stock_on',1);p.set('min_stock',F.min_stock)}
-  if(F.price_on&&F.max_price>0){p.set('price_on',1);p.set('max_price',F.max_price)}
-  if(F.q)p.set('q',F.q);
-  let r;
-  try{
-    r=await api('/auth/api/shops?'+p,null,activeCtrl?activeCtrl.signal:undefined);
-  }catch(e){
-    if(seq===reqSeq)loading=false;
-    if(e&&e.name==='AbortError')return;
-    $('count').textContent='Ошибка загрузки, попробуйте ещё раз.';
-    return;
-  }
-  if(seq!==reqSeq)return;
-  loading=false;
-  if(r.status===401){ME=null;return route()}
-  if(r.status===402){ME.plan='expired';return route()}
-  if(r.status!==200){$('count').textContent='Данные сейчас обновляются, попробуйте через минуту.';return}
-  const d=r.data;total=d.total;
-  rows=append?rows.concat(d.items):d.items;
-  authors=Object.assign(append?authors:{},d.authors);
-  $('count').textContent=`Найдено ${sp(total)} ${plural(total,'шопс','шопса','шопсов')}`;
-  draw();
-  if(hasFlags()&&rows.length>=total&&!rest.length&&rows.length<40)loadRest();
-}
-
-async function loadRest(){
-  if(loading)return;loading=true;
-  const p=new URLSearchParams({sort:F.sort,age:F.age,mem:F.mem,page:++restPage,rest:1});
-  ['hot','viral','chart'].forEach(k=>F[k]&&p.set(k,1));
-  if(F.stock_on){p.set('stock_on',1);p.set('min_stock',F.min_stock)}
-  if(F.price_on&&F.max_price>0){p.set('price_on',1);p.set('max_price',F.max_price)}
-  if(F.q)p.set('q',F.q);
-  const r=await api('/auth/api/shops?'+p);
-  loading=false;
-  if(r.status!==200){restPage--;return}
-  restTotal=r.data.total;rest=rest.concat(r.data.items);
-  authors=Object.assign(authors,r.data.authors);
-  draw();
-}
-
-/* ---------- аккаунт ---------- */
-function planText(){
-  if(!ME||!ME.auth)return '';
-  const d=ME.until?Math.max(0,Math.ceil((ME.until*1000-Date.now())/864e5)):0;
-  if(ME.plan==='admin')return '<b>Администратор</b>';
-  if(ME.plan==='trial')return `Пробный период: <b>${d} ${plural(d,'день','дня','дней')}</b>`;
-  if(ME.plan==='paid')return `Подписка до <b>${dateStr(ME.until)}</b>`;
-  return 'Доступ закончился';
-}
-function renderTop(){
-  $('plan').innerHTML=planText();
-  $('mycab').hidden=!(ME&&ME.auth);$('admcab').hidden=!(ME&&ME.plan==='admin');
-  if(!ME||!ME.auth){$('who').innerHTML='<a class="btn sm" href="/auth/login?next=/app/" target="_self">Войти</a>';return}
-  const av=`<i class="ava">${esc((ME.name||'?').trim()[0]||'?')}</i>`; /* без фото, только первая буква имени */
-  $('who').innerHTML=`<button class="me" id="meBtn">${av}<span>${esc((ME.name||'').trim().split(/\s+/)[0])}</span></button>`;
-  $('meBtn').onclick=openAccount;
-  const tb=$('trialbar');
-  if(ME.plan==='trial'){const d=Math.max(0,Math.ceil((ME.until*1000-Date.now())/864e5));
-    tb.innerHTML=`Пробный доступ: осталось ${d} ${plural(d,'день','дня','дней')}. <a href="#" id="tbPay">Оформить подписку за ${sp(ME.price)} ₽/мес</a>`;tb.hidden=false;
-    $('tbPay').onclick=e=>{e.preventDefault();openAccount()}}
-  else tb.hidden=true;
-}
-function payForm(id){
-  return `<div class="form" id="${id}">
-    <input type="email" id="${id}-email" placeholder="Почта для чека" value="${esc(ME.email||'')}" autocomplete="email">
-    <label><input type="checkbox" id="${id}-agree"><span>Принимаю <a href="/oferta.html" target="_blank">оферту</a> и согласен на автопродление: ${sp(ME.price)} ₽ раз в 30 дней с сохранённой карты. Отключить можно в любой момент в аккаунте.</span></label>
-    <div class="err" id="${id}-err"></div>
-    <button class="btn lg" id="${id}-go">Оплатить ${sp(ME.price)} ₽</button>
-  </div>`}
-function bindPay(id){
-  $(id+'-go').onclick=async()=>{
-    const b=$(id+'-go');b.disabled=true;$(id+'-err').textContent='';
-    const r=await api('/auth/pay',{email:$(id+'-email').value,agree:$(id+'-agree').checked});
-    if(r.data.url){location.href=r.data.url;return}
-    $(id+'-err').textContent=r.data.error||'Не получилось, попробуйте ещё раз';b.disabled=false}}
-function openAccount(){
-  const s=$('sheet'),b=$('sheetBody');
-  const canPay=ME.plan!=='admin'&&!ME.autopay;
-  b.innerHTML=`<button class="x" id="sx" aria-label="Закрыть">×</button><h2>${esc((ME.name||'').trim().split(/\s+/)[0])}</h2><div class="note" style="margin:0 0 8px">VK ID: ${ME.uid}</div>
-   <div class="row"><span>Доступ</span><b>${planText()}</b></div>
-   ${ME.plan!=='admin'?`<div class="row"><span>Автопродление</span><b>${ME.autopay?'включено'+(ME.card?' · '+esc(ME.card):''):'выключено'}</b></div>`:''}
-   ${ME.autopay?`<p class="note">Следующее списание ${sp(ME.price)} ₽ — ${dateStr(ME.until)}. Если выключить, доступ сохранится до этой даты, карта будет удалена.</p><button class="btn sec" id="cancelAp">Выключить автопродление</button>`:''}
-   ${canPay?`<p class="note">Подписка — ${sp(ME.price)} ₽ за 30 дней${ME.plan==='trial'?', начнётся после пробного периода':ME.plan==='paid'?', продлит текущую':''}.</p>${ME.pay_ready?payForm('pf2'):'<p class="note">Оплата картой подключается. Напишите нам в сообщения сообщества — откроем доступ вручную.</p>'}`:''}
-   <div style="margin-top:18px"><button class="btn ghost" id="logout">Выйти</button></div>`;
-  s.classList.add('on');
-  $('sx').onclick=()=>s.classList.remove('on');
-  s.onclick=e=>{if(e.target===s)s.classList.remove('on')};
-  if(canPay&&ME.pay_ready)bindPay('pf2');
-  if($('cancelAp'))$('cancelAp').onclick=async()=>{if(!confirm('Выключить автопродление и удалить карту?'))return;
-    await api('/auth/cancel',{});await refreshMe();openAccount();toast('Автопродление выключено')};
-  $('logout').onclick=async()=>{await api('/auth/logout',{});location.href='/app/'};
-}
-async function refreshMe(){const r=await api('/auth/me');ME=r.data;renderTop()}
-
-/* ---------- экраны ---------- */
-function landing(){
-  const s=(STATS&&STATS.stats)||{};
-  $('root').innerHTML=`<div class="hero"><div class="panel">
-    <h1>Какие шопсы ВКонтакте взлетают прямо сейчас</h1>
-    <p class="lead">Радар каждый час собирает шопсы из ${s.groups?sp(s.groups):'10 000+'} групп, замеряет просмотры и показывает, что разгоняется: товар, автор, скорость, вирусность.</p>
-    <a class="btn lg" href="/auth/login?next=/app/" target="_self">Войти через VK ID</a>
-    <p class="note">${ME.trial_days} ${plural(ME.trial_days,'день','дня','дней')} бесплатно, без карты. Дальше — ${sp(ME.price)} ₽ в месяц.</p>
-    <div class="feat">
-      <div><b>Взлетает сейчас</b><span>Шопсы, у которых скорость просмотров за последний час в 2+ раза выше обычной.</span></div>
-      <div><b>Вирусные и молодые</b><span>Посты, набравшие в 10+ раз больше подписчиков группы, и группы до 1 000 подписчиков.</span></div>
-      <div><b>Шопс Чарт</b><span>Отметка у групп из топ-1500 VK AdBlogger по выручке — видно, кто реально продаёт.</span></div>
+// ---------- Screens ----------
+async function renderToday() {
+  $("pageTitle").textContent = "Сегодня";
+  $("view").innerHTML = `<div class="panel" style="padding:24px;color:var(--muted)">Загружаю сводку рынка…</div>`;
+  const d = await api("/auth/api/radar/today");
+  if (!d.ok) { $("view").innerHTML = `<div class="panel" style="padding:24px">Ошибка загрузки</div>`; return; }
+  const t = d.tiles || {};
+  const maxDay = Math.max(1, ...(d.days || []).map((x) => x.total || 0));
+  $("view").innerHTML = `
+    <div class="kpis">
+      <div class="kpi-card" onclick="location.hash='#/shops?day=1'">
+        <div class="v num">${num(t.new_24h)}</div>
+        <div class="l">новых шопсов за 24 часа</div>
+        <div class="d ${t.delta_24h_pct >= 0 ? "up" : "dn"}">${t.delta_24h_pct >= 0 ? "+" : ""}${t.delta_24h_pct}% к прошлым 24ч</div>
+      </div>
+      <div class="kpi-card" onclick="location.hash='#/shops?show=hot'">
+        <div class="v num" style="color:#fb923c">${num(t.hot_now)}</div>
+        <div class="l">взлетают сейчас</div>
+        <div class="d up">Открыть горячие →</div>
+      </div>
+      <div class="kpi-card" onclick="location.hash='#/shops'">
+        <div class="v num">${num(t.channels_24h)}</div>
+        <div class="l">каналов публикуют</div>
+        <div class="d" style="color:var(--muted)">активные авторы за 24ч</div>
+      </div>
+      <div class="kpi-card" onclick="location.hash='#/shops?sort=growth_hour'">
+        <div class="v num" style="color:#4ade80">+${num(t.record_growth_hour)}</div>
+        <div class="l">просмотров/час — рекорд</div>
+        <div class="d up">Топ по разгону →</div>
+      </div>
     </div>
-    <p class="note">Есть бесплатное <a href="${"https://chromewebstore.google.com/detail/ekdknofpclepbeiemdiolgiifclhenjo"}" target="_blank" rel="noopener">расширение «Шопс Радар» для кабинета AdBlogger</a>: доход по каждому шопсу и личный кабинет со всей статистикой.</p>
-    <p class="note">Вход нужен только чтобы узнать вас: сервис получает имя и аватар, ничего не публикует и не видит сообщений.</p>
-  </div></div>`;
-}
-function paywall(){
-  $('root').innerHTML=`<div class="hero"><div class="panel">
-    <h1>Пробный период закончился</h1>
-    <p class="lead">Чтобы и дальше видеть, какие шопсы разгоняются, оформите подписку.</p>
-    <div class="price">${sp(ME.price)} ₽ <small>/ 30 дней</small></div>
-    ${ME.pay_ready?payForm('pf1'):'<p class="note">Оплата картой подключается. Напишите нам в сообщения сообщества — откроем доступ вручную.</p>'}
-    <p class="note">Все фильтры, Шопс Чарт, таблица и выгрузка CSV. Отменить автопродление можно в один клик в аккаунте.</p>
-  </div></div>`;
-  if(ME.pay_ready)bindPay('pf1');
-}
-function route(){
-  renderTop();
-  if(!ME||!ME.auth)return landing();
-  if(ME.plan==='expired')return paywall();
-  renderShell();renderKpis();readHash();load();
-  window.onhashchange=()=>{F=Object.assign({},DEF);readHash();load()};
+
+    <div class="today-grid">
+      <section class="panel">
+        <div style="padding:14px 16px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center">
+          <b>Ниши дня (за 24 часа)</b><span style="font-size:12px;color:var(--muted)">Клик — фильтр по категории</span>
+        </div>
+        <div class="niche-list">
+          ${(d.niches || []).slice(0, 12).map((n) => `
+            <div class="niche-item" onclick="openNiche('${esc(n.name)}')">
+              <b>${esc(n.name)}</b>
+              <span class="cnt num">${num(n.count)}</span>
+              <span class="pct ${n.delta_pct >= 0 ? "up" : "dn"}">${n.delta_pct >= 0 ? "+" : ""}${n.delta_pct}%</span>
+            </div>`).join("")}
+        </div>
+      </section>
+      <section class="panel">
+        <div style="padding:14px 16px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center">
+          <b>Динамика за 30 дней</b><span style="font-size:12px;color:var(--muted)">выходы по дням</span>
+        </div>
+        <div class="bars">
+          ${(d.days || []).map((x) => {
+            const h = Math.max(4, Math.round(((x.total || 0) / maxDay) * 120));
+            return `<div class="bar-col" title="${x.day}: ${x.total} шопсов"><div class="bar-fill" style="height:${h}px"></div></div>`;
+          }).join("")}
+        </div>
+      </section>
+    </div>
+
+    <div class="advice-grid">
+      ${(d.advice || []).map((a) => `
+        <div class="advice-card">
+          <div class="advice-tag">${esc(a.tag)}</div>
+          <h4>${esc(a.title)}</h4>
+          <p>${esc(a.text)}</p>
+        </div>`).join("")}
+    </div>
+
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+      <h2 style="margin:0;font-size:17px">🔥 Взлетают сейчас</h2>
+      <a class="btn sec sm" href="#/shops?show=hot">Смотреть все →</a>
+    </div>
+    <div class="grid">${(d.feed || []).slice(0, 12).map((s, i) => shopCardHtml(s, i)).join("")}</div>`;
 }
 
-try{if(localStorage.getItem('rs_extbar')==='0')$('extbar').hidden=true}catch(e){}
-$('extx').onclick=()=>{$('extbar').hidden=true;try{localStorage.setItem('rs_extbar','0')}catch(e){}};
-(async function(){
-  const [m,s]=await Promise.all([api('/auth/me'),api('/auth/api/stats')]);
-  ME=m.data;STATS=s.data;
-  const u=new URL(location.href);
-  if(u.searchParams.get('paid')){history.replaceState(null,'','/app/'+location.hash);
-    toast(ME.plan==='paid'?'Оплата прошла, подписка активна':'Оплата обрабатывается, обновим статус через минуту',5000);
-    if(ME.plan!=='paid')setTimeout(async()=>{await refreshMe();if(ME.plan==='paid'){toast('Оплата прошла, подписка активна');route()}},20000)}
+window.openNiche = (name) => {
+  state.shopsFilter.category = name;
+  location.hash = "#/shops";
+};
+
+async function loadShops(append = false) {
+  if (!append) { state.shopsOffset = 0; state.shopsList = []; }
+  const f = state.shopsFilter;
+  const p = new URLSearchParams();
+  p.set("per_page", "24");
+  p.set("offset", String(state.shopsOffset));
+  p.set("sort", f.sort || "growth_hour");
+  p.set("order", f.order || "desc");
+  if (f.q) p.set("q", f.q);
+  if (f.day) p.set("day", f.day);
+  if (f.kind) p.set("kind", f.kind);
+  if (f.source) p.set("source", f.source);
+  if (f.sku) p.set("sku", f.sku);
+  if (f.views_min) p.set("views_min", String(f.views_min));
+  if (f.price_min) p.set("price_min", String(f.price_min));
+  if (f.price_max) p.set("max_price", String(f.price_max));
+  if (f.min_stock) p.set("min_stock", String(f.min_stock));
+  if (f.category) p.set("category", f.category);
+  if (f.only_price) p.set("only_price", "1");
+  if (f.only_discount) p.set("only_discount", "1");
+  if (f.mem_min) p.set("mem_min", String(f.mem_min));
+  if (f.mem_max) p.set("mem_max", String(f.mem_max));
+  if (f.reaction) p.set("reaction", f.reaction);
+  if (f.show) p.set("show", f.show);
+  if (f.chart) p.set("chart", "1");
+
+  const d = await api("/auth/api/shops?" + p.toString());
+  const items = d.items || [];
+  state.shopsTotal = d.total || 0;
+  state.shopsList = append ? state.shopsList.concat(items) : items;
+  state.shopsOffset = state.shopsList.length;
+  paintShopsGrid();
+}
+
+function paintShopsGrid() {
+  const g = $("shopsGrid");
+  if (!g) return;
+  $("shopsCount").textContent = `Найдено: ${num(state.shopsTotal)}`;
+  g.innerHTML = state.shopsList.length
+    ? state.shopsList.map((s, i) => shopCardHtml(s, i)).join("")
+    : `<div class="panel" style="grid-column:1/-1;padding:28px;text-align:center;color:var(--muted)">По выбранным фильтрам ничего не найдено</div>`;
+  const more = $("moreShopsBtn");
+  if (more) more.hidden = state.shopsList.length >= state.shopsTotal;
+}
+
+async function renderShops() {
+  $("pageTitle").textContent = "Шопсы";
+  const f = state.shopsFilter;
+  $("view").innerHTML = `
+    <div class="toolbar">
+      <div class="search-wrap"><input class="inp" id="qShops" placeholder="Поиск по названию, тексту, группе или SKU Ozon" value="${esc(f.q)}"></div>
+      <select class="inp" id="sortShops" style="width:auto">
+        <option value="growth_hour" ${f.sort === "growth_hour" ? "selected" : ""}>🔥 Взлетают (в час)</option>
+        <option value="pot" ${f.sort === "pot" ? "selected" : ""}>⚡ По потенциалу</option>
+        <option value="views" ${f.sort === "views" ? "selected" : ""}>👁 По просмотрам</option>
+        <option value="new" ${f.sort === "new" ? "selected" : ""}>🕒 Сначала новые</option>
+        <option value="price" ${f.sort === "price" ? "selected" : ""}>💰 По цене</option>
+        <option value="stock" ${f.sort === "stock" ? "selected" : ""}>📦 По остатку MPSTATS</option>
+      </select>
+      <button class="btn sec" id="openFilterBtn">⚙ Фильтры</button>
+    </div>
+    <div class="tabs-row" id="dayTabs">
+      ${[["", "Все"], ["1", "1д"], ["2", "2д"], ["3", "3д"], ["7", "7д"], ["14", "14д"], ["30", "30д"], ["archive", "Архив"]].map(([v, l]) =>
+        `<button class="tab-btn ${f.day === v ? "on" : ""}" data-day="${v}">${l}</button>`).join("")}
+      <span class="sep-v"></span>
+      ${[["", "Все типы"], ["post", "Посты"], ["clip", "Клипы"]].map(([v, l]) =>
+        `<button class="tab-btn ${f.kind === v ? "on" : ""}" data-kind="${v}">${l}</button>`).join("")}
+      <span class="sep-v"></span>
+      ${[["", "Все источники"], ["ozon", "Ozon"], ["vk_shop", "VK Shops"]].map(([v, l]) =>
+        `<button class="tab-btn ${f.source === v ? "on" : ""}" data-src="${v}">${l}</button>`).join("")}
+      <span style="margin-left:auto;font-size:12.5px;color:var(--muted)" id="shopsCount">Загрузка…</span>
+    </div>
+    <div class="grid" id="shopsGrid"></div>
+    <div style="text-align:center;margin-top:20px"><button class="btn sec" id="moreShopsBtn" hidden>Показать ещё 24</button></div>`;
+
+  let qTimer = null;
+  $("qShops").oninput = (e) => {
+    clearTimeout(qTimer);
+    qTimer = setTimeout(() => { f.q = e.target.value.trim(); loadShops(false); }, 300);
+  };
+  $("sortShops").onchange = (e) => { f.sort = e.target.value; loadShops(false); };
+  $("openFilterBtn").onclick = openFilterModal;
+  $("moreShopsBtn").onclick = () => loadShops(true);
+  $("dayTabs").querySelectorAll("[data-day]").forEach((b) => (b.onclick = () => {
+    f.day = b.dataset.day;
+    $("dayTabs").querySelectorAll("[data-day]").forEach((x) => x.classList.toggle("on", x === b));
+    loadShops(false);
+  }));
+  $("dayTabs").querySelectorAll("[data-kind]").forEach((b) => (b.onclick = () => {
+    f.kind = b.dataset.kind;
+    $("dayTabs").querySelectorAll("[data-kind]").forEach((x) => x.classList.toggle("on", x === b));
+    loadShops(false);
+  }));
+  $("dayTabs").querySelectorAll("[data-src]").forEach((b) => (b.onclick = () => {
+    f.source = b.dataset.src;
+    $("dayTabs").querySelectorAll("[data-src]").forEach((x) => x.classList.toggle("on", x === b));
+    loadShops(false);
+  }));
+  await loadShops(false);
+}
+
+async function renderProducts() {
+  $("pageTitle").textContent = "Товары";
+  const f = state.prodFilter;
+  $("view").innerHTML = `
+    <div class="toolbar">
+      <div class="search-wrap"><input class="inp" id="qProd" placeholder="Поиск товара по названию или SKU" value="${esc(f.q)}"></div>
+      <select class="inp" id="sortProd" style="width:auto">
+        <option value="potential" ${f.sort === "potential" ? "selected" : ""}>⚡ По потенциалу</option>
+        <option value="shops" ${f.sort === "shops" ? "selected" : ""}>🔥 Больше всего шопсов</option>
+        <option value="views" ${f.sort === "views" ? "selected" : ""}>👁 По просмотрам</option>
+        <option value="stock" ${f.sort === "stock" ? "selected" : ""}>📦 По остатку</option>
+        <option value="price" ${f.sort === "price" ? "selected" : ""}>💰 По цене</option>
+      </select>
+      <label class="btn sec sm" style="cursor:pointer"><input type="checkbox" id="pOnlyStock" ${f.only_stock ? "checked" : ""}> Только с остатком</label>
+    </div>
+    <div class="tabs-row" id="pDays">
+      ${[[0, "Все"], [1, "1д"], [7, "7д"], [14, "14д"], [30, "30д"]].map(([v, l]) =>
+        `<button class="tab-btn ${f.day === v ? "on" : ""}" data-d="${v}">${l}</button>`).join("")}
+      <span style="margin-left:auto;font-size:12.5px;color:var(--muted)" id="prodCount">Загрузка…</span>
+    </div>
+    <div class="grid" id="prodGrid"></div>`;
+
+  const loadP = async () => {
+    const p = new URLSearchParams({ q: f.q, sort: f.sort, day: String(f.day), only_stock: f.only_stock ? "1" : "0", limit: "40" });
+    const d = await api("/auth/api/radar/products?" + p.toString());
+    const items = d.items || [];
+    $("prodCount").textContent = `Товаров: ${num(d.total || 0)}`;
+    $("prodGrid").innerHTML = items.length ? items.map((x) => {
+      const isFav = state.favs.products.includes(x.key);
+      return `
+        <article class="card">
+          <div class="card-img" onclick="openProductFilter('${esc(x.key)}')">
+            ${x.cover ? `<img loading="lazy" src="${esc(x.cover)}" alt="">` : ""}
+            <span class="rank-badge">Потенциал ${x.potential}</span>
+            <button class="fav-btn ${isFav ? "on" : ""}" onclick="event.stopPropagation();toggleFav('product','${esc(x.key)}',this)">${isFav ? "♥" : "♡"}</button>
+          </div>
+          <div class="card-body">
+            <div class="card-title" onclick="openProductFilter('${esc(x.key)}')">${esc(x.title)}</div>
+            <div class="card-grp">${esc(x.category)} · SKU ${esc(x.sku)}</div>
+            <div class="card-metrics">
+              ${x.price ? `<span class="price-tag">${rub(x.price)}</span>` : ""}
+              ${stockBadge(x.stock)}
+              <span class="num" style="color:#cbd5e1">👁 ${fmtCompact(x.views)}</span>
+            </div>
+            <div class="card-foot">
+              <span>${x.shops_count} шопсов · ${x.communities_count} каналов ${x.new_24h ? `(+${x.new_24h} за 24ч)` : ""}</span>
+              ${x.ozon_url ? `<a href="${esc(x.ozon_url)}" target="_blank" rel="noopener">Ozon ↗</a>` : ""}
+            </div>
+          </div>
+        </article>`;
+    }).join("") : `<div class="panel" style="grid-column:1/-1;padding:28px;text-align:center;color:var(--muted)">Товары не найдены</div>`;
+  };
+
+  let t = null;
+  $("qProd").oninput = (e) => { clearTimeout(t); t = setTimeout(() => { f.q = e.target.value.trim(); loadP(); }, 300); };
+  $("sortProd").onchange = (e) => { f.sort = e.target.value; loadP(); };
+  $("pOnlyStock").onchange = (e) => { f.only_stock = e.target.checked; loadP(); };
+  $("pDays").querySelectorAll("[data-d]").forEach((b) => (b.onclick = () => {
+    f.day = Number(b.dataset.d);
+    $("pDays").querySelectorAll("[data-d]").forEach((x) => x.classList.toggle("on", x === b));
+    loadP();
+  }));
+  await loadP();
+}
+
+async function renderShopDetail(shopUrl) {
+  $("pageTitle").textContent = "Карточка шопса";
+  $("view").innerHTML = `<div class="panel" style="padding:24px;color:var(--muted)">Загружаю карточку…</div>`;
+  const [d, ext] = await Promise.all([
+    api("/auth/api/radar/shop?url=" + encodeURIComponent(shopUrl)),
+    api("/auth/api/ext/me").catch(() => ({ items: [] })),
+  ]);
+  if (!d.ok || !d.item) { $("view").innerHTML = `<div class="panel" style="padding:24px">Шопс не найден</div>`; return; }
+  const s = d.item;
+  const media = Array.isArray(s.media) && s.media.length ? s.media : (s.img ? [s.img] : []);
+  const series = d.series || [];
+  const others = d.others || [];
+  const isFav = state.favs.shops.includes(s.url);
+
+  // Группы пользователя из расширения AdBlogger
+  const myGroups = [...new Set((ext.items || []).map((x) => x.community).filter(Boolean))];
+
+  // SVG chart
+  const maxV = Math.max(1, ...series.map((p) => p.views || 0));
+  const minV = Math.min(...series.map((p) => p.views || 0));
+  const pts = series.map((p, idx) => {
+    const x = series.length > 1 ? (idx / (series.length - 1)) * 600 : 300;
+    const y = 160 - ((p.views - minV) / Math.max(1, maxV - minV)) * 135;
+    return `${x.toFixed(1)},${y.toFixed(1)}`;
+  }).join(" ");
+
+  $("view").innerHTML = `
+    <div style="margin-bottom:12px"><a class="btn sec sm" href="#/shops">← Назад к шопсам</a></div>
+    <div class="detail-grid">
+      <div>
+        <div class="carousel">
+          <img id="carImg" src="${esc(media[0] || "")}" alt="">
+          ${media.length > 1 ? `<div class="car-nav"><button id="carPrev">‹</button><span id="carIdx">1 / ${media.length}</span><button id="carNext">›</button></div>` : ""}
+        </div>
+        <div class="panel" style="padding:14px;margin-top:12px;display:flex;flex-direction:column;gap:8px">
+          <b>О канале</b>
+          <div style="color:var(--ink)">${esc(s.grp || "Сообщество")}</div>
+          <div style="font-size:12.5px;color:var(--muted)">Подписчиков: <b>${num(s.members)}</b> · Шопсов в базе: <b>${num(s.channel_shops_count)}</b></div>
+          ${s.group_url ? `<a class="btn sec sm" href="${esc(s.group_url)}" target="_blank" rel="noopener">Открыть группу ВК ↗</a>` : ""}
+        </div>
+        <div class="panel" style="padding:14px;margin-top:12px">
+          <b>Ваши группы AdBlogger (${myGroups.length})</b>
+          <div style="font-size:12px;color:var(--muted);margin-top:4px">
+            ${myGroups.length ? myGroups.slice(0, 6).map((g) => `<div style="padding:3px 0;color:#cbd5e1">• ${esc(g)}</div>`).join("") : "Подключите расширение на adblogger.vk.ru, чтобы видеть ваши площадки."}
+          </div>
+        </div>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:14px">
+        <div class="panel" style="padding:18px">
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
+            ${s.hot ? `<span class="stock-pill" style="background:var(--hot-soft);color:#fb923c">🔥 Горячий</span>` : ""}
+            <span class="stock-pill" style="background:rgba(108,140,255,.16);color:#a9bbff">${esc(s.category || "Товар")}</span>
+            <span class="stock-pill stock-no">В ВК ещё ~${s.days_left} дн.</span>
+            <div style="flex:1"></div>
+            <button class="btn sec sm" onclick="toggleFav('shop','${esc(s.url)}',this)">${isFav ? "♥ В избранном" : "♡ В избранное"}</button>
+            <a class="btn sm" href="${esc(s.post_url)}" target="_blank" rel="noopener">Пост ВК ↗</a>
+            ${s.ozon_url ? `<a class="btn sec sm" href="${esc(s.ozon_url)}" target="_blank" rel="noopener">Ozon ↗</a>` : ""}
+          </div>
+          <h2 style="margin:0 0 8px;font-size:19px">${esc(s.title || s.head)}</h2>
+          <div class="stat-boxes">
+            <div class="stat-box"><b class="num">${num(s.views)}</b><span>Просмотры</span></div>
+            <div class="stat-box"><b class="num" style="color:#4ade80">+${num(s.sn)}/ч</b><span>Растёт в час</span></div>
+            <div class="stat-box"><b class="num">${s.power} / 100</b><span>Сила шопса</span></div>
+            <div class="stat-box"><b>${s.price > 0 ? rub(s.price) : "—"}</b><span>Цена Ozon</span></div>
+            <div class="stat-box"><b>${stockBadge(s.stock)}</b><span>Остаток MPSTATS</span></div>
+            <div class="stat-box"><b>${esc(s.reaction)} (${s.err}%)</b><span>Реакция аудитории</span></div>
+          </div>
+          <div style="background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:12px;margin-top:8px">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+              <b style="font-size:12.5px;color:var(--muted)">Текст шопса</b>
+              <button class="btn sec sm" id="copyTxtBtn">Копировать</button>
+            </div>
+            <div style="white-space:pre-wrap;font-size:13px;line-height:1.5;color:#dbe2ef">${esc(s.full_text || s.head || "")}</div>
+          </div>
+        </div>
+
+        <div class="panel" style="padding:18px">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+            <b>Просмотры по часам (${series.length} точек)</b>
+            <button class="btn sec sm" id="toggleTblBtn">Таблица по часам</button>
+          </div>
+          <svg class="svg-chart" viewBox="0 0 600 170" preserveAspectRatio="none">
+            <polyline fill="none" stroke="#6c8cff" stroke-width="3" points="${pts}"/>
+          </svg>
+          <div id="seriesTbl" hidden style="margin-top:10px;max-height:220px;overflow:auto;font-size:12.5px">
+            ${series.map((p) => `<div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--line)"><span>${new Date(p.ts * 1000).toLocaleString("ru-RU")}</span><b class="num">${num(p.views)}</b></div>`).join("")}
+          </div>
+        </div>
+
+        <div class="panel" style="padding:18px">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+            <b>Где ещё рекламируют этот товар (${others.length})</b>
+            ${s.sku ? `<button class="btn sec sm" onclick="openProductFilter('${esc(s.sku)}')">Показать все в ленте →</button>` : ""}
+          </div>
+          ${others.length ? `<div style="display:grid;gap:8px">${others.slice(0, 10).map((o) => `
+            <div style="display:flex;align-items:center;gap:10px;padding:8px 10px;background:var(--card2);border-radius:10px">
+              <div style="flex:1;min-width:0"><b style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(o.grp)}</b><span style="font-size:12px;color:var(--muted)">${num(o.members)} подп. · 👁 ${fmtCompact(o.views)} · +${fmtCompact(o.sn)}/ч</span></div>
+              <a class="btn sec sm" href="#/shop?url=${encodeURIComponent(o.url)}">Открыть</a>
+            </div>`).join("")}</div>` : `<div style="color:var(--muted);font-size:13px">Других публикаций с этим SKU пока нет в базе.</div>`}
+        </div>
+      </div>
+    </div>`;
+
+  let carI = 0;
+  if (media.length > 1) {
+    $("carPrev").onclick = () => { carI = (carI - 1 + media.length) % media.length; $("carImg").src = media[carI]; $("carIdx").textContent = `${carI + 1} / ${media.length}`; };
+    $("carNext").onclick = () => { carI = (carI + 1) % media.length; $("carImg").src = media[carI]; $("carIdx").textContent = `${carI + 1} / ${media.length}`; };
+  }
+  $("copyTxtBtn").onclick = () => { navigator.clipboard.writeText(s.full_text || s.head || ""); $("copyTxtBtn").textContent = "Скопировано ✓"; };
+  $("toggleTblBtn").onclick = () => { $("seriesTbl").hidden = !$("seriesTbl").hidden; };
+}
+
+async function renderMy() {
+  $("pageTitle").textContent = "Мои шопсы";
+  $("view").innerHTML = `<div class="panel" style="padding:24px;color:var(--muted)">Загружаю статистику AdBlogger…</div>`;
+  const d = await api("/auth/api/ext/me");
+  const items = d.items || [];
+  const predicted = items.reduce((a, x) => a + Number(x.predicted || 0), 0);
+  const accrued = items.reduce((a, x) => a + Number(x.accrued || 0), 0);
+  const views = items.reduce((a, x) => a + Number(x.views || 0), 0);
+  const orders = items.reduce((a, x) => a + Number(x.orders || 0), 0);
+  const clicks = items.reduce((a, x) => a + Number(x.clicks || 0), 0);
+  const rpm = views > 0 ? Math.round((predicted / views) * 1000) : 0;
+
+  $("view").innerHTML = `
+    <div class="kpis">
+      <div class="kpi-card"><div class="v num" style="color:#4ade80">${rub(predicted)}</div><div class="l">Прогноз дохода</div></div>
+      <div class="kpi-card"><div class="v num">${rub(accrued)}</div><div class="l">Начислено</div></div>
+      <div class="kpi-card"><div class="v num">${num(orders)} / ${num(clicks)}</div><div class="l">Заказы / Клики (CR ${clicks ? ((orders / clicks) * 100).toFixed(1) : 0}%)</div></div>
+      <div class="kpi-card"><div class="v num">${rub(rpm)}</div><div class="l">Доход на 1000 просмотров</div></div>
+    </div>
+    <div class="panel" style="padding:18px;margin-bottom:14px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px">
+      <div><b>Синхронизация с VK AdBlogger</b><div style="font-size:12.5px;color:var(--muted)">${d.sync ? `Кабинет: ${esc(d.sync.ab_name || "подключён")} · обновлено ${ago(d.sync.last)}` : "Установите расширение «Шопс Радар» и нажмите Подключить в кабинете AdBlogger"}</div></div>
+      <div style="display:flex;gap:8px"><a class="btn sec sm" href="/app/my/" target="_blank">Полный кабинет с CSV ↗</a><a class="btn sm" href="/extension/radarshops-extension.zip" download>Скачать расширение</a></div>
+    </div>
+    <div class="panel" style="padding:14px;overflow:auto">
+      <table style="width:100%;border-collapse:collapse;font-size:13px">
+        <thead><tr style="color:var(--muted);text-align:left;border-bottom:1px solid var(--line)"><th style="padding:8px">Товар</th><th style="padding:8px">Группа</th><th style="padding:8px">Статус</th><th style="padding:8px">Просмотры</th><th style="padding:8px">Клики</th><th style="padding:8px">Заказы</th><th style="padding:8px">Прогноз</th></tr></thead>
+        <tbody>${items.slice(0, 60).map((p) => `<tr style="border-bottom:1px solid var(--line)"><td style="padding:8px">${esc(p.product)}</td><td style="padding:8px;color:var(--muted)">${esc(p.community)}</td><td style="padding:8px">${esc(p.status)}</td><td style="padding:8px" class="num">${num(p.views)}</td><td style="padding:8px" class="num">${num(p.clicks)}</td><td style="padding:8px" class="num">${num(p.orders)}</td><td style="padding:8px;font-weight:700;color:#4ade80" class="num">${rub(p.predicted)}</td></tr>`).join("") || `<tr><td colspan="7" style="padding:20px;text-align:center;color:var(--muted)">Нет данных от расширения</td></tr>`}</tbody>
+      </table>
+    </div>`;
+}
+
+async function renderFavorites() {
+  $("pageTitle").textContent = "Избранное";
+  $("view").innerHTML = `<div class="panel" style="padding:24px;color:var(--muted)">Загружаю избранное…</div>`;
+  const d = await api("/auth/api/radar/favorites?full=1");
+  state.favs = { shops: d.shops || [], products: d.products || [] };
+  const items = d.shop_items || [];
+  $("view").innerHTML = items.length
+    ? `<div class="grid">${items.map((s, i) => shopCardHtml(s, i)).join("")}</div>`
+    : `<div class="panel" style="padding:28px;text-align:center;color:var(--muted)">В избранном пока пусто. Нажимайте ♡ на карточках шопсов, чтобы сохранять удачные связки.</div>`;
+}
+
+function renderProfile() {
+  $("pageTitle").textContent = "Профиль и Расширение";
+  $("view").innerHTML = `
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px">
+      <div class="panel" style="padding:20px">
+        <h3 style="margin:0 0 8px">Расширение «Шопс Радар» для Chrome</h3>
+        <p style="color:var(--muted);font-size:13px">Показывает на карточках VK AdBlogger реальную комиссию в ₽ от цены Ozon, остатки MPSTATS и шопсы конкурентов, а также синхронизирует вашу статистику.</p>
+        <a class="btn" href="/extension/radarshops-extension.zip" download>⬇ Скачать расширение (ZIP)</a>
+      </div>
+      <div class="panel" style="padding:20px">
+        <h3 style="margin:0 0 8px">Управление MPSTATS и API</h3>
+        <p style="color:var(--muted);font-size:13px">Обновление cookie <code>mp_auth</code> для живых остатков/цен Ozon, выпуск API-ключей для внешнего софта и документация API.</p>
+        <a class="btn sec" href="/admin/" target="_blank">Открыть Админку ↗</a>
+      </div>
+    </div>`;
+}
+
+// ---------- Filter Modal ----------
+function openFilterModal() {
+  const f = state.shopsFilter;
+  $("fSku").value = f.sku || "";
+  $("fPriceMin").value = f.price_min || "";
+  $("fPriceMax").value = f.price_max || "";
+  $("fMinStock").value = f.min_stock || "";
+  $("fCategory").value = f.category || "";
+  $("fOnlyPrice").checked = !!f.only_price;
+  $("fOnlyDiscount").checked = !!f.only_discount;
+  $("fChart").checked = !!f.chart;
+  $("filterModal").hidden = false;
+}
+$("closeFilter").onclick = () => ($("filterModal").hidden = true);
+$("filterModal").onclick = (e) => { if (e.target === $("filterModal")) $("filterModal").hidden = true; };
+
+$("fViewsChips").querySelectorAll("button").forEach((b) => (b.onclick = () => {
+  $("fViewsChips").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
+  state.shopsFilter.views_min = Number(b.dataset.vmin || 0);
+}));
+$("fSubsChips").querySelectorAll("button").forEach((b) => (b.onclick = () => {
+  $("fSubsChips").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
+  state.shopsFilter.mem_min = Number(b.dataset.min || 0);
+  state.shopsFilter.mem_max = Number(b.dataset.max || 0);
+}));
+$("fReactChips").querySelectorAll("button").forEach((b) => (b.onclick = () => {
+  $("fReactChips").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
+  state.shopsFilter.reaction = b.dataset.react || "";
+}));
+$("fShowChips").querySelectorAll("button").forEach((b) => (b.onclick = () => {
+  $("fShowChips").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
+  state.shopsFilter.show = b.dataset.show || "";
+}));
+
+$("applyFilterBtn").onclick = () => {
+  const f = state.shopsFilter;
+  f.sku = $("fSku").value.trim();
+  f.price_min = $("fPriceMin").value.trim();
+  f.price_max = $("fPriceMax").value.trim();
+  f.min_stock = $("fMinStock").value.trim();
+  f.category = $("fCategory").value;
+  f.only_price = $("fOnlyPrice").checked;
+  f.only_discount = $("fOnlyDiscount").checked;
+  f.chart = $("fChart").checked;
+  $("filterModal").hidden = true;
+  loadShops(false);
+};
+$("resetFilterBtn").onclick = () => {
+  state.shopsFilter = { q: "", day: "", kind: "", source: "", sort: "growth_hour", order: "desc", sku: "", views_min: 0, price_min: "", price_max: "", min_stock: "", category: "", only_price: false, only_discount: false, mem_min: 0, mem_max: 0, reaction: "", show: "", chart: false };
+  $("filterModal").hidden = true;
+  renderShops();
+};
+
+// ---------- Router ----------
+async function route() {
+  $("sidebar").classList.remove("open");
+  const raw = location.hash || "#/today";
+  const [pathPart, queryPart] = raw.slice(1).split("?");
+  const params = new URLSearchParams(queryPart || "");
+  const r = (pathPart || "/today").replace(/^\/+/, "").split("/")[0] || "today";
+
+  $("nav").querySelectorAll("[data-route]").forEach((el) => el.classList.toggle("on", el.dataset.route === r));
+
+  if (r === "shops") {
+    if (params.get("product")) state.shopsFilter.sku = params.get("product");
+    if (params.get("day")) state.shopsFilter.day = params.get("day");
+    if (params.get("show")) state.shopsFilter.show = params.get("show");
+    if (params.get("sort")) state.shopsFilter.sort = params.get("sort");
+    return renderShops();
+  }
+  if (r === "products") return renderProducts();
+  if (r === "shop") return renderShopDetail(params.get("url") || "");
+  if (r === "my") return renderMy();
+  if (r === "favorites") return renderFavorites();
+  if (r === "profile") return renderProfile();
+  return renderToday();
+}
+
+$("mobMenu").onclick = () => $("sidebar").classList.toggle("open");
+$("refreshBtn").onclick = () => route();
+window.addEventListener("hashchange", route);
+
+(async function init() {
+  const [st, cats, fav] = await Promise.all([
+    api("/auth/api/stats").catch(() => null),
+    api("/auth/api/radar/categories").catch(() => ({ items: [] })),
+    api("/auth/api/radar/favorites").catch(() => ({ shops: [], products: [] })),
+  ]);
+  if (st && st.stats) {
+    $("sideStat").innerHTML = `База: <b>${num(st.stats.total)}</b> шопсов<br>Групп: <b>${num(st.stats.groups)}</b> · За 24ч: <b>${num(st.stats.shops_24h)}</b>`;
+  }
+  if (cats && Array.isArray(cats.items)) {
+    state.categories = cats.items;
+    $("fCategory").innerHTML = `<option value="">Любая категория</option>` + cats.items.map((c) => `<option value="${esc(c.name)}">${esc(c.name)} (${num(c.count)})</option>`).join("");
+  }
+  if (fav && fav.ok) state.favs = { shops: fav.shops || [], products: fav.products || [] };
   route();
 })();
 </script>

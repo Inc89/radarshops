@@ -2,7 +2,7 @@ name: Hourly VK Shops Collector
 
 on:
   schedule:
-    - cron: '23 */4 * * *'
+    - cron: '17 * * * *'
     - cron: '0 3 1 * *'
   workflow_dispatch:
     inputs:
@@ -17,9 +17,9 @@ on:
         default: false
         type: boolean
       max_run_ms:
-        description: 'Лимит времени сбора (мс), например 6300000 для 1ч 45м'
+        description: 'Лимит времени сбора (мс), по умолчанию 45 мин для почасового цикла'
         required: false
-        default: '6300000'
+        default: '2700000'
         type: string
 
 permissions:
