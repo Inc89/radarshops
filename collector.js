@@ -2,22 +2,50 @@ const fs = require('fs');
 const path = require('path');
 const sb = require('./lib/supabase');
 
-const VK_TOKEN = process.env.VK_TOKEN || '';
+const TOKENS = (() => {
+  const raw = [
+    process.env.VK_TOKENS || '',
+    process.env.VK_TOKEN || '',
+    ...Array.from({ length: 8 }, (_, i) => process.env[`VK_TOKEN_${i + 1}`] || ''),
+  ]
+    .join(',')
+    .split(/[\s,;]+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  return [...new Set(raw)];
+})();
+
 const VK_API_V = '5.199';
 const GROUPS_PATH = path.join(__dirname, 'data', 'groups.json');
 const SHOPS_PATH = path.join(__dirname, 'data', 'shops.json');
 const IS_LOOP = process.argv.includes('--loop');
+const SHARD_TOTAL = Math.max(1, parseInt(process.env.SHARD_TOTAL || '1', 10) || 1);
+const SHARD_INDEX = Math.min(SHARD_TOTAL - 1, Math.max(0, parseInt(process.env.SHARD_INDEX || '0', 10) || 0));
+const COLLECT_MODE = String(process.env.COLLECT_MODE || 'all').toLowerCase(); // 'discover' | 'collect' | 'all'
 
-if (!VK_TOKEN) {
-  console.error('Ошибка: не задан VK_TOKEN.');
+if (!TOKENS.length) {
+  console.error('Ошибка: не задан VK_TOKEN / VK_TOKENS.');
   process.exit(1);
 }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+let tokenCursor = SHARD_INDEX % TOKENS.length;
 
-async function vk(method, params = {}) {
+function nextToken() {
+  const t = TOKENS[tokenCursor % TOKENS.length];
+  tokenCursor = (tokenCursor + 1) % TOKENS.length;
+  return t;
+}
+
+// Задержка под лимит ~3 req/s на один токен ВК с учётом числа параллельных шардов
+const REQ_DELAY_MS = COLLECT_MODE === 'collect'
+  ? Math.max(360, Math.round(390 * (SHARD_TOTAL / TOKENS.length)))
+  : 380;
+
+async function vk(method, params = {}, attempt = 0) {
+  const token = nextToken();
   const url = new URL(`https://api.vk.com/method/${method}`);
-  url.searchParams.set('access_token', VK_TOKEN);
+  url.searchParams.set('access_token', token);
   url.searchParams.set('v', VK_API_V);
   for (const [k, v] of Object.entries(params)) {
     url.searchParams.set(k, String(v));
@@ -25,6 +53,10 @@ async function vk(method, params = {}) {
   const res = await fetch(url);
   const json = await res.json();
   if (json.error) {
+    if ((json.error.error_code === 6 || json.error.error_code === 10) && attempt < 4) {
+      await sleep(600 * (attempt + 1) + Math.floor(Math.random() * 250));
+      return vk(method, params, attempt + 1);
+    }
     throw new Error(`VK API ${method}: [${json.error.error_code}] ${json.error.error_msg}`);
   }
   return json.response;
@@ -167,16 +199,104 @@ function calcReaction(err) {
   return 'слабая';
 }
 
+function buildShopRecord({ post, gid, gName, members, ch, prod, prev, now }) {
+  const postUrl = `wall-${gid}_${post.id}`;
+  const age_h = Math.max(0.1, (now - post.date) / 3600);
+  const views = post.views?.count || 0;
+  const likes = post.likes?.count || 0;
+  const comments = post.comments?.count || 0;
+  const reposts = post.reposts?.count || 0;
+  const safeMembers = members || 1;
+
+  const sd = Math.round(views / age_h);
+  let sn = sd;
+  const prevTs = prev?.last_ts || prev?._last_ts;
+  if (prev && prevTs && now > prevTs) {
+    const dtH = Math.max(0.1, (now - prevTs) / 3600);
+    sn = Math.max(0, Math.round((views - (prev.views || 0)) / dtH));
+  }
+
+  const boost = sd > 0 ? Number((sn / Math.max(1, sd)).toFixed(1)) : 1;
+  const viral = Number((views / Math.max(1, safeMembers)).toFixed(1));
+  const err = views > 0 ? Number((((likes + comments + reposts) / views) * 100).toFixed(2)) : 0;
+  const reaction = calcReaction(err);
+  const hot = sn >= 300 && sn >= sd * 2 ? 1 : 0;
+  const pot = calcPot({ sn, boost, viral, age_h });
+  const power = calcPower({ sn, boost, viral, err, age_h });
+  const firstLine = (post.text || '').split('\n')[0].trim().slice(0, 120);
+  const media = extractMedia(post.attachments);
+  const kind = detectKind(post.attachments);
+  const title = prev?.title || prod.title || firstLine || `Товар ${prod.source === 'vk_shop' ? 'VK' : 'Ozon'} #${prod.sku}`;
+  const category = detectCategory(title, post.text, prod.marketCat);
+
+  return {
+    url: postUrl,
+    img: media[0] || prev?.img || '',
+    pot,
+    hot,
+    sn,
+    sd,
+    boost,
+    views,
+    likes,
+    comments,
+    reposts,
+    viral,
+    age_h: Number(age_h.toFixed(1)),
+    date: post.date,
+    title,
+    typ: prev?.typ || (prod.source === 'vk_shop' ? 'VK Shops' : 'Товар Ozon'),
+    head: firstLine,
+    price: prev?.price || prod.price || 0,
+    old_price: prev?.old_price || prod.old_price || 0,
+    rating: prev?.rating || 0,
+    reviews: prev?.reviews || 0,
+    n_auth: prev?.n_auth || 1,
+    akey: prod.akey,
+    sku: prod.sku,
+    grp: gName || prev?.grp || `club${gid}`,
+    members: safeMembers,
+    chart: prev?.chart || ch.chart || 0,
+    chart_stage: prev?.chart_stage || ch.chart_stage || '',
+    measures: (prev?.measures || 0) + 1,
+    last_ts: now,
+    stock: prev?.stock ?? null,
+    stock_updated_at: prev?.stock_updated_at ?? 0,
+    kind,
+    source: prod.source,
+    category,
+    frames: media.length || 1,
+    media,
+    full_text: post.text || '',
+    err,
+    reaction,
+    power,
+    deleted: false,
+    vk_deleted_at: null,
+  };
+}
+
 async function discoverGroups(groupsSet) {
-  const queries = ['ozon.ru/t/', 'ozon.ru/product', 'adb-direct', 'vk.com/product'];
+  const queries = [
+    'ozon.ru/product',
+    'ozon.ru/t/',
+    'adb-direct',
+    'utm_source=vk',
+    'vk.com/product',
+    'ozon.ru erid',
+    'шопс ozon',
+    'ozon скидка',
+  ];
   const newlyFound = [];
+  const discoveredPosts = [];
   for (const q of queries) {
     let start_from = '';
-    for (let page = 0; page < 8; page++) {
+    for (let page = 0; page < 10; page++) {
       try {
-        const params = { q, count: 200 };
+        const params = { q, count: 200, extended: 1 };
         if (start_from) params.start_from = start_from;
         const res = await vk('newsfeed.search', params);
+        const searchGroups = new Map((res.groups || []).map((g) => [String(g.id), g]));
         for (const item of res.items || []) {
           if (item.owner_id && item.owner_id < 0) {
             const gid = String(Math.abs(item.owner_id));
@@ -184,19 +304,23 @@ async function discoverGroups(groupsSet) {
               groupsSet.add(gid);
               newlyFound.push(gid);
             }
+            const prod = extractProductFromPost(item.text, item.attachments);
+            if (prod) {
+              discoveredPosts.push({ post: item, gid, gMeta: searchGroups.get(gid), prod });
+            }
           }
         }
         start_from = res.next_from || '';
-        await sleep(450);
+        await sleep(380);
         if (!start_from) break;
       } catch (e) {
-        console.error(`Поиск ${q}:`, e.message);
+        console.error(`Поиск "${q}":`, e.message);
         break;
       }
     }
   }
-  console.log(`discoverGroups: найдено новых групп = ${newlyFound.length}`);
-  return newlyFound;
+  console.log(`discoverGroups: новых групп=${newlyFound.length}, прямых постов из поиска=${discoveredPosts.length}`);
+  return { newlyFound, discoveredPosts };
 }
 
 async function fetchGroupsMeta(ids) {
@@ -212,7 +336,7 @@ async function fetchGroupsMeta(ids) {
       for (const g of list) {
         if (g && g.id) meta.set(String(g.id), g);
       }
-      await sleep(450);
+      await sleep(380);
     } catch (e) {
       console.error(`Ошибка пакетного groups.getById (${i}..${i + chunk.length}):`, e.message);
       await sleep(500);
@@ -263,7 +387,7 @@ async function syncShopsChart(groupsSet, chartMap, dbNameMap) {
     }
     try {
       const res = await vk('groups.search', { q: name, count: 3 });
-      await sleep(450);
+      await sleep(380);
       const items = res.items || [];
       const exact = items.find((g) => g.name.toLowerCase() === name.toLowerCase()) || items[0];
       if (exact) {
@@ -286,50 +410,23 @@ async function syncShopsChart(groupsSet, chartMap, dbNameMap) {
 }
 
 async function runOnce() {
+  console.log(`Старт: mode=${COLLECT_MODE}, shard=${SHARD_INDEX + 1}/${SHARD_TOTAL}, tokens=${TOKENS.length}, delay=${REQ_DELAY_MS}ms`);
   const groupsArr = JSON.parse(fs.readFileSync(GROUPS_PATH, 'utf8'));
   const groupsSet = new Set(groupsArr.map(String));
   const chartMap = new Map();
   const updatedAtMap = new Map();
   const dbNameMap = new Map();
+  const groupMetaFromDb = new Map();
 
   if (sb.isConfigured()) {
     const dbGroups = await sb.getGroups();
     for (const g of dbGroups) {
-      groupsSet.add(String(g.id));
-      if (g.chart > 0) chartMap.set(String(g.id), { chart: g.chart, chart_stage: g.chart_stage || '' });
-      updatedAtMap.set(String(g.id), g.updated_at || 0);
+      const id = String(g.id);
+      groupsSet.add(id);
+      if (g.chart > 0) chartMap.set(id, { chart: g.chart, chart_stage: g.chart_stage || '' });
+      updatedAtMap.set(id, g.updated_at || 0);
       if (g.name) dbNameMap.set(g.name.toLowerCase(), g);
-    }
-  }
-
-  if (process.env.SYNC_CHART === '1' || IS_LOOP) {
-    await syncShopsChart(groupsSet, chartMap, dbNameMap);
-  }
-  const newGroupIds = await discoverGroups(groupsSet);
-  const allGroups = [...groupsSet].sort((a, b) => {
-    const aUpd = updatedAtMap.get(a) || 0;
-    const bUpd = updatedAtMap.get(b) || 0;
-    if (aUpd !== bUpd) return aUpd - bUpd;
-    const aChart = chartMap.has(a) ? 1 : 0;
-    const bChart = chartMap.has(b) ? 1 : 0;
-    return bChart - aChart;
-  });
-  fs.writeFileSync(GROUPS_PATH, JSON.stringify(allGroups, null, 2), 'utf8');
-
-  const groupMetaMap = await fetchGroupsMeta(allGroups);
-  if (sb.isConfigured() && newGroupIds.length) {
-    const newRows = newGroupIds
-      .map((gid) => {
-        const g = groupMetaMap.get(gid);
-        const ch = chartMap.get(gid) || { chart: 0, chart_stage: '' };
-        return g
-          ? { id: gid, name: g.name || '', members: g.members_count || 0, chart: ch.chart, chart_stage: ch.chart_stage, updated_at: 0 }
-          : null;
-      })
-      .filter(Boolean);
-    if (newRows.length) {
-      await sb.upsertGroups(newRows);
-      console.log(`Сохранено новых найденных групп в Supabase: ${newRows.length}`);
+      groupMetaFromDb.set(id, g);
     }
   }
 
@@ -351,9 +448,102 @@ async function runOnce() {
 
   const now = Math.floor(Date.now() / 1000);
   const hourTs = Math.floor(now / 3600) * 3600;
+
+  if (COLLECT_MODE === 'discover' || COLLECT_MODE === 'all') {
+    if (process.env.SYNC_CHART === '1' || IS_LOOP) {
+      await syncShopsChart(groupsSet, chartMap, dbNameMap);
+    }
+    const { newlyFound, discoveredPosts } = await discoverGroups(groupsSet);
+    const sortedAll = [...groupsSet].sort((a, b) => {
+      const aUpd = updatedAtMap.get(a) || 0;
+      const bUpd = updatedAtMap.get(b) || 0;
+      if (aUpd !== bUpd) return aUpd - bUpd;
+      return a.localeCompare(b);
+    });
+    fs.writeFileSync(GROUPS_PATH, JSON.stringify(sortedAll, null, 2), 'utf8');
+
+    if (sb.isConfigured() && newlyFound.length) {
+      const meta = await fetchGroupsMeta(newlyFound);
+      const newRows = newlyFound.map((gid) => {
+        const g = meta.get(gid);
+        const ch = chartMap.get(gid) || { chart: 0, chart_stage: '' };
+        return g
+          ? { id: gid, name: g.name || '', members: g.members_count || 0, chart: ch.chart, chart_stage: ch.chart_stage, updated_at: 0 }
+          : { id: gid, name: '', members: 0, chart: ch.chart, chart_stage: ch.chart_stage, updated_at: 0 };
+      });
+      if (newRows.length) {
+        await sb.upsertGroups(newRows);
+        console.log(`Сохранено новых найденных групп в Supabase: ${newRows.length}`);
+      }
+    }
+
+    if (discoveredPosts.length && sb.isConfigured()) {
+      const directShops = [];
+      const directSnaps = [];
+      const seenPost = new Set();
+      for (const dp of discoveredPosts) {
+        const age_h = Math.max(0.1, (now - dp.post.date) / 3600);
+        if (age_h > 720) continue;
+        const postUrl = `wall-${dp.gid}_${dp.post.id}`;
+        if (seenPost.has(postUrl)) continue;
+        seenPost.add(postUrl);
+        const dbG = groupMetaFromDb.get(dp.gid);
+        const gName = dp.gMeta?.name || dbG?.name || '';
+        const members = dp.gMeta?.members_count || dbG?.members || 1;
+        const ch = chartMap.get(dp.gid) || { chart: 0, chart_stage: '' };
+        const shopObj = buildShopRecord({
+          post: dp.post,
+          gid: dp.gid,
+          gName,
+          members,
+          ch,
+          prod: dp.prod,
+          prev: byUrl.get(postUrl),
+          now,
+        });
+        byUrl.set(postUrl, shopObj);
+        directShops.push(shopObj);
+        directSnaps.push({
+          shop_url: postUrl,
+          ts: hourTs,
+          views: shopObj.views,
+          likes: shopObj.likes,
+          comments: shopObj.comments,
+          reposts: shopObj.reposts,
+        });
+      }
+      if (directShops.length) {
+        await sb.upsertShops(directShops);
+        await sb.insertSnapshots(directSnaps);
+        console.log(`Прямое сохранение шопсов из поиска: ${directShops.length}`);
+      }
+    }
+
+    if (COLLECT_MODE === 'discover') {
+      console.log('Режим discover завершён.');
+      return;
+    }
+  }
+
+  // Детерминированная сортировка групп одинакова во всех шардах
+  const allGroups = [...groupsSet].sort((a, b) => {
+    const aUpd = updatedAtMap.get(a) || 0;
+    const bUpd = updatedAtMap.get(b) || 0;
+    if (aUpd !== bUpd) return aUpd - bUpd;
+    const aChart = chartMap.has(a) ? 1 : 0;
+    const bChart = chartMap.has(b) ? 1 : 0;
+    if (bChart !== aChart) return bChart - aChart;
+    return a.localeCompare(b);
+  });
+
+  const shardGroups = SHARD_TOTAL > 1
+    ? allGroups.filter((_, idx) => idx % SHARD_TOTAL === SHARD_INDEX)
+    : allGroups;
+
+  const groupMetaMap = await fetchGroupsMeta(shardGroups);
   const startTime = Date.now();
   const MAX_RUN_MS = Number(process.env.MAX_RUN_MS || 45 * 60 * 1000);
-  console.log(`[${new Date().toLocaleTimeString('ru-RU')}] Групп для обхода: ${allGroups.length}`);
+  console.log(`[${new Date().toLocaleTimeString('ru-RU')}] Шард ${SHARD_INDEX + 1}/${SHARD_TOTAL}: групп для обхода = ${shardGroups.length} (из ${allGroups.length})`);
 
   const updatedGroups = [];
   const updatedShops = [];
@@ -361,10 +551,10 @@ async function runOnce() {
 
   let processed = 0;
   let foundShops = 0;
-  for (const groupId of allGroups) {
+  for (const groupId of shardGroups) {
     processed++;
     if (!IS_LOOP && Date.now() - startTime > MAX_RUN_MS) {
-      console.log(`Достигнут лимит времени запуска (${Math.round(MAX_RUN_MS / 60000)} мин), сохраняем прогресс и завершаем цикл.`);
+      console.log(`Шард ${SHARD_INDEX + 1}: достигнут лимит ${Math.round(MAX_RUN_MS / 60000)} мин, сохраняем прогресс.`);
       break;
     }
     try {
@@ -386,7 +576,7 @@ async function runOnce() {
         owner_id: -g.id,
         count: lastUpdated > 0 ? 25 : 40,
       });
-      await sleep(450);
+      await sleep(REQ_DELAY_MS);
 
       const wallItems = wall.items || [];
       const seenWallUrls = new Set();
@@ -407,94 +597,30 @@ async function runOnce() {
 
         const postUrl = `wall-${g.id}_${post.id}`;
         seenWallUrls.add(postUrl);
-        const prev = byUrl.get(postUrl);
-        const views = post.views?.count || 0;
-        const likes = post.likes?.count || 0;
-        const comments = post.comments?.count || 0;
-        const reposts = post.reposts?.count || 0;
-        const members = g.members_count || 1;
-
-        const sd = Math.round(views / age_h);
-        let sn = sd;
-        const prevTs = prev?.last_ts || prev?._last_ts;
-        if (prev && prevTs && now > prevTs) {
-          const dtH = Math.max(0.1, (now - prevTs) / 3600);
-          sn = Math.max(0, Math.round((views - (prev.views || 0)) / dtH));
-        }
-
-        const boost = sd > 0 ? Number((sn / Math.max(1, sd)).toFixed(1)) : 1;
-        const viral = Number((views / Math.max(1, members)).toFixed(1));
-        const err = views > 0 ? Number((((likes + comments + reposts) / views) * 100).toFixed(2)) : 0;
-        const reaction = calcReaction(err);
-        const hot = sn >= 300 && sn >= sd * 2 ? 1 : 0;
-        const pot = calcPot({ sn, boost, viral, age_h });
-        const power = calcPower({ sn, boost, viral, err, age_h });
-        const firstLine = (post.text || '').split('\n')[0].trim().slice(0, 120);
-        const media = extractMedia(post.attachments);
-        const kind = detectKind(post.attachments);
-        const title = prev?.title || prod.title || firstLine || `Товар ${prod.source === 'vk_shop' ? 'VK' : 'Ozon'} #${prod.sku}`;
-        const category = detectCategory(title, post.text, prod.marketCat);
-
-        const shopObj = {
-          url: postUrl,
-          img: media[0] || prev?.img || '',
-          pot,
-          hot,
-          sn,
-          sd,
-          boost,
-          views,
-          likes,
-          comments,
-          reposts,
-          viral,
-          age_h: Number(age_h.toFixed(1)),
-          date: post.date,
-          title,
-          typ: prev?.typ || (prod.source === 'vk_shop' ? 'VK Shops' : 'Товар Ozon'),
-          head: firstLine,
-          price: prev?.price || prod.price || 0,
-          old_price: prev?.old_price || prod.old_price || 0,
-          rating: prev?.rating || 0,
-          reviews: prev?.reviews || 0,
-          n_auth: prev?.n_auth || 1,
-          akey: prod.akey,
-          sku: prod.sku,
-          grp: g.name,
-          members,
-          chart: prev?.chart || ch.chart || 0,
-          chart_stage: prev?.chart_stage || ch.chart_stage || '',
-          measures: (prev?.measures || 0) + 1,
-          last_ts: now,
-          stock: prev?.stock ?? null,
-          stock_updated_at: prev?.stock_updated_at ?? 0,
-          kind,
-          source: prod.source,
-          category,
-          frames: media.length || 1,
-          media,
-          full_text: post.text || '',
-          err,
-          reaction,
-          power,
-          deleted: false,
-          vk_deleted_at: null,
-        };
+        const shopObj = buildShopRecord({
+          post,
+          gid: g.id,
+          gName: g.name,
+          members: g.members_count || 1,
+          ch,
+          prod,
+          prev: byUrl.get(postUrl),
+          now,
+        });
 
         byUrl.set(postUrl, shopObj);
         updatedShops.push(shopObj);
         newSnapshots.push({
           shop_url: postUrl,
           ts: hourTs,
-          views,
-          likes,
-          comments,
-          reposts,
+          views: shopObj.views,
+          likes: shopObj.likes,
+          comments: shopObj.comments,
+          reposts: shopObj.reposts,
         });
         foundShops++;
       }
 
-      // Если ранее собранный пост новее самого старого поста в текущей выборке wall.get и отсутствует на стене — переводим в Архив
       const prevList = groupShopUrls.get(String(g.id)) || [];
       for (const ps of prevList) {
         if (ps.date > oldestNonPinnedDate && !seenWallUrls.has(ps.url)) {
@@ -511,17 +637,16 @@ async function runOnce() {
       }
 
       if (processed % 50 === 0) {
-        console.log(`[${new Date().toLocaleTimeString('ru-RU')}] Прогресс: ${processed}/${allGroups.length} групп | Найдено шопсов: ${foundShops} | В очереди: ${updatedShops.length}`);
+        console.log(`[Шард ${SHARD_INDEX + 1}] Прогресс: ${processed}/${shardGroups.length} групп | Шопсов: ${foundShops} | В очереди: ${updatedShops.length}`);
       }
 
       if (sb.isConfigured() && (updatedShops.length >= 50 || processed % 50 === 0)) {
         await sb.upsertGroups(updatedGroups.splice(0));
         await sb.upsertShops(updatedShops.splice(0));
         await sb.insertSnapshots(newSnapshots.splice(0));
-        console.log(`Сохранена партия в Supabase (всего шопсов в базе: ${byUrl.size})`);
       }
     } catch (err) {
-      console.error(`Ошибка по группе ${groupId}:`, err.message);
+      console.error(`[Шард ${SHARD_INDEX + 1}] Ошибка по группе ${groupId}:`, err.message);
       await sleep(500);
     }
   }
@@ -530,7 +655,7 @@ async function runOnce() {
     await sb.upsertGroups(updatedGroups);
     await sb.upsertShops(updatedShops);
     await sb.insertSnapshots(newSnapshots);
-    console.log(`Готово! В Supabase сохранено/обновлено шопсов: ${byUrl.size}`);
+    console.log(`Шард ${SHARD_INDEX + 1} завершён! Обработано групп: ${processed}/${shardGroups.length}, найдено/обновлено шопсов: ${foundShops}`);
   } else {
     const result = [...byUrl.values()].sort((a, b) => b.pot - a.pot);
     fs.writeFileSync(SHOPS_PATH, JSON.stringify(result, null, 2), 'utf8');
