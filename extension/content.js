@@ -120,8 +120,11 @@
   // ---------- личный кабинет на radarshops-live.vercel.app ----------
   // Включается кнопкой «Подключить» (согласие пользователя). Заявки уходят не чаще раза в 10 минут.
   const SITE = "https://radarshops-live.vercel.app";
-  let cloud = { on: false, state: "off", at: 0 };
-  store.get(["cloud"]).then(({ cloud: c }) => { if (c) cloud = c; });
+  let cloud = { on: true, state: "wait", at: 0 };
+  store.get(["cloud"]).then(({ cloud: c }) => {
+    if (c) cloud = c;
+    else store.set({ cloud });
+  });
 
   async function cloudSync(force) {
     const { cloud: c } = await store.get(["cloud"]);
@@ -771,9 +774,12 @@
   // ---------- запуск ----------
   fab.onclick = () => setMode("mini");
   store.get(["mode"]).then(({ mode }) => setMode(mode === "fab" ? "fab" : "mini"));
+  load(false).catch(() => {});
   window.postMessage({ source: "sr-catalog-pull" }, "*");
-  // маленькое окно само обновляется раз в 10 минут
-  setInterval(() => { if (!mini.hidden) renderMini(false); }, 10 * 60 * 1000);
+  // фоновое обновление статистики раз в 10 минут даже при свёрнутом виджете
+  setInterval(() => {
+    load(true).then(() => { if (!mini.hidden) renderMini(false); }).catch(() => {});
+  }, 10 * 60 * 1000);
   setInterval(updatePlanner, 1500);
   setInterval(injectCardMpstatsStock, 1000);
   setInterval(enhanceCatalogCards, 1200);

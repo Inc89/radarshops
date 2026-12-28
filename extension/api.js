@@ -34,8 +34,10 @@
     return { name: c || "?", group: "other", code: c };
   }
 
+  const BASE = (typeof location !== "undefined" && location.origin === "https://adblogger.vk.ru") ? "" : "https://adblogger.vk.ru";
+
   async function post(path, body) {
-    const r = await fetch(path, { method: "POST", credentials: "include", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+    const r = await fetch(BASE + path, { method: "POST", credentials: "include", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
     if (!r.ok) throw new Error(`${path}: ответ ${r.status}`);
     return r.json();
   }
@@ -123,7 +125,7 @@
   // Кто вошёл в кабинет: VK ID и имя (для личного кабинета на radarshops.ru)
   async function account() {
     try {
-      const r = await fetch("/api/v1/session", { credentials: "include" });
+      const r = await fetch(BASE + "/api/v1/session", { credentials: "include" });
       if (!r.ok) return {};
       const j = await r.json();
       return { vkid: j.userVKID || null, name: j.userDisplayName || "" };

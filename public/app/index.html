@@ -787,17 +787,28 @@ async function renderMy(forceFetch = false) {
     return true;
   });
 
-  // Группировка по группам (сообществам)
+  // Группировка по группам (сообществам): квоты (30/мес и 3 слота) всегда по всем заявкам allItems
   const thisMonthPrefix = new Date(Date.now() + 3 * 3600 * 1000).toISOString().slice(0, 7);
+  const OPEN_SLOTS = new Set(["inwork", "moderation", "toschedule", "rejected"]);
+  const quotaByGrp = new Map();
+  for (const p of allItems) {
+    const key = p.community || "Без группы";
+    if (!quotaByGrp.has(key)) quotaByGrp.set(key, { month: 0, active: 0 });
+    const q = quotaByGrp.get(key);
+    if (OPEN_SLOTS.has(p.group)) q.active++;
+    const dt = String(p.publishAt || "");
+    if (dt.startsWith(thisMonthPrefix) && (p.group === "published" || p.group === "scheduled" || p.group === "done")) q.month++;
+  }
+
   const byGrp = new Map();
   for (const p of periodItems) {
     const key = p.community || "Без группы";
-    if (!byGrp.has(key)) byGrp.set(key, { name: key, link: p.communityLink || "", published: 0, month: 0, active: 0, views: 0, clicks: 0, orders: 0, predicted: 0, accrued: 0, last: 0 });
+    if (!byGrp.has(key)) {
+      const q = quotaByGrp.get(key) || { month: 0, active: 0 };
+      byGrp.set(key, { name: key, link: p.communityLink || "", published: 0, month: q.month, active: q.active, views: 0, clicks: 0, orders: 0, predicted: 0, accrued: 0, last: 0 });
+    }
     const g = byGrp.get(key);
     if (p.group === "published" || p.group === "done") g.published++;
-    if (p.group === "scheduled" || p.group === "moderation" || p.group === "toschedule" || p.group === "inwork") g.active++;
-    const dt = String(p.publishAt || p.periodFrom || "");
-    if (dt.startsWith(thisMonthPrefix) && (p.group === "published" || p.group === "scheduled" || p.group === "done")) g.month++;
     g.views += Number(p.views || 0);
     g.clicks += Number(p.clicks || 0);
     g.orders += Number(p.orders || 0);
