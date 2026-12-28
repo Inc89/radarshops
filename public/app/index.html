@@ -291,6 +291,12 @@ button,input,select{font:inherit;color:inherit}
             <button type="button" class="tab-btn" data-show="growing">Растущие</button>
             <button type="button" class="tab-btn" data-show="hot">Горячие 🔥</button>
           </div>
+          <div style="font-size:12px;color:var(--muted);margin-top:4px">Источник</div>
+          <div class="chips-wrap" id="fSourceChips">
+            <button type="button" class="tab-btn on" data-src="">Все</button>
+            <button type="button" class="tab-btn" data-src="ozon">Ссылка Ozon</button>
+            <button type="button" class="tab-btn" data-src="vk_shop">VK Shops</button>
+          </div>
           <label class="switch-row"><span>Только группы из Шопс Чарта</span><input type="checkbox" id="fChart"></label>
         </div>
       </div>
@@ -542,15 +548,16 @@ async function renderShops() {
       <button class="btn sec" id="openFilterBtn">⚙ Фильтры</button>
     </div>
     <div class="tabs-row" id="dayTabs">
-      ${f.sku ? `<button class="tab-btn on" id="clearSkuBtn" title="Сбросить фильтр по товару">Товар: ${esc(f.sku)} ✕</button><span class="sep-v"></span>` : ""}
+      ${f.sku ? `<button class="tab-btn on" id="clearSkuBtn" title="Сбросить фильтр по товару">Товар: ${esc(f.sku)} ✕</button>` : ""}
+      ${f.source ? `<button class="tab-btn on" id="clearSrcBtn" title="Сбросить фильтр источника">Источник: ${f.source === "vk_shop" ? "VK Shops" : "Ozon"} ✕</button>` : ""}
+      ${f.category ? `<button class="tab-btn on" id="clearCatBtn" title="Сбросить категорию">${esc(f.category)} ✕</button>` : ""}
+      ${f.show ? `<button class="tab-btn on" id="clearShowBtn" title="Сбросить динамику">${f.show === "hot" ? "Горячие 🔥" : "Растущие"} ✕</button>` : ""}
+      ${(f.sku || f.source || f.category || f.show) ? `<span class="sep-v"></span>` : ""}
       ${[["", "Все"], ["1", "1д"], ["2", "2д"], ["3", "3д"], ["7", "7д"], ["14", "14д"], ["30", "30д"], ["archive", "Архив"]].map(([v, l]) =>
         `<button class="tab-btn ${f.day === v ? "on" : ""}" data-day="${v}">${l}</button>`).join("")}
       <span class="sep-v"></span>
       ${[["", "Все типы"], ["post", "Посты"], ["clip", "Клипы"]].map(([v, l]) =>
         `<button class="tab-btn ${f.kind === v ? "on" : ""}" data-kind="${v}">${l}</button>`).join("")}
-      <span class="sep-v"></span>
-      ${[["", "Все источники"], ["ozon", "Ozon"], ["vk_shop", "VK Shops"]].map(([v, l]) =>
-        `<button class="tab-btn ${f.source === v ? "on" : ""}" data-src="${v}">${l}</button>`).join("")}
       <span style="margin-left:auto;font-size:12.5px;color:var(--muted)" id="shopsCount">Загрузка…</span>
     </div>
     <div class="grid" id="shopsGrid"></div>
@@ -564,20 +571,18 @@ async function renderShops() {
   $("sortShops").onchange = (e) => { f.sort = e.target.value; loadShops(false); };
   $("openFilterBtn").onclick = openFilterModal;
   if ($("clearSkuBtn")) $("clearSkuBtn").onclick = () => { f.sku = ""; location.hash = "#/shops"; };
+  if ($("clearSrcBtn")) $("clearSrcBtn").onclick = () => { f.source = ""; renderShops(); };
+  if ($("clearCatBtn")) $("clearCatBtn").onclick = () => { f.category = ""; renderShops(); };
+  if ($("clearShowBtn")) $("clearShowBtn").onclick = () => { f.show = ""; renderShops(); };
   $("moreShopsBtn").onclick = () => loadShops(true);
   $("dayTabs").querySelectorAll("[data-day]").forEach((b) => (b.onclick = () => {
-    f.day = b.dataset.day;
-    $("dayTabs").querySelectorAll("[data-day]").forEach((x) => x.classList.toggle("on", x === b));
+    f.day = (f.day === b.dataset.day && b.dataset.day !== "") ? "" : b.dataset.day;
+    $("dayTabs").querySelectorAll("[data-day]").forEach((x) => x.classList.toggle("on", x.dataset.day === f.day));
     loadShops(false);
   }));
   $("dayTabs").querySelectorAll("[data-kind]").forEach((b) => (b.onclick = () => {
-    f.kind = b.dataset.kind;
-    $("dayTabs").querySelectorAll("[data-kind]").forEach((x) => x.classList.toggle("on", x === b));
-    loadShops(false);
-  }));
-  $("dayTabs").querySelectorAll("[data-src]").forEach((b) => (b.onclick = () => {
-    f.source = b.dataset.src;
-    $("dayTabs").querySelectorAll("[data-src]").forEach((x) => x.classList.toggle("on", x === b));
+    f.kind = (f.kind === b.dataset.kind && b.dataset.kind !== "") ? "" : b.dataset.kind;
+    $("dayTabs").querySelectorAll("[data-kind]").forEach((x) => x.classList.toggle("on", x.dataset.kind === f.kind));
     loadShops(false);
   }));
   await loadShops(false);
@@ -1054,6 +1059,7 @@ function openFilterModal() {
   $("fOnlyPrice").checked = !!f.only_price;
   $("fOnlyDiscount").checked = !!f.only_discount;
   $("fChart").checked = !!f.chart;
+  $("fSourceChips").querySelectorAll("button").forEach((x) => x.classList.toggle("on", (x.dataset.src || "") === (f.source || "")));
   $("filterModal").hidden = false;
 }
 $("closeFilter").onclick = () => ($("filterModal").hidden = true);
@@ -1076,6 +1082,10 @@ $("fShowChips").querySelectorAll("button").forEach((b) => (b.onclick = () => {
   $("fShowChips").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
   state.shopsFilter.show = b.dataset.show || "";
 }));
+$("fSourceChips").querySelectorAll("button").forEach((b) => (b.onclick = () => {
+  $("fSourceChips").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
+  state.shopsFilter.source = b.dataset.src || "";
+}));
 
 $("applyFilterBtn").onclick = () => {
   const f = state.shopsFilter;
@@ -1088,7 +1098,7 @@ $("applyFilterBtn").onclick = () => {
   f.only_discount = $("fOnlyDiscount").checked;
   f.chart = $("fChart").checked;
   $("filterModal").hidden = true;
-  loadShops(false);
+  renderShops();
 };
 $("resetFilterBtn").onclick = () => {
   state.shopsFilter = { q: "", day: "", kind: "", source: "", sort: "growth_hour", order: "desc", sku: "", views_min: 0, price_min: "", price_max: "", min_stock: "", category: "", only_price: false, only_discount: false, mem_min: 0, mem_max: 0, reaction: "", show: "", chart: false };
