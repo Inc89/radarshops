@@ -350,8 +350,10 @@ function shopCardHtml(s, idx) {
 }
 
 window.openProductFilter = (sku) => {
-  state.shopsFilter.sku = sku;
-  location.hash = "#/shops?product=" + encodeURIComponent(sku);
+  state.shopsFilter = { q: "", day: "", kind: "", source: "", sort: "growth_hour", order: "desc", sku: String(sku || "").trim(), views_min: 0, price_min: "", price_max: "", min_stock: "", category: "", only_price: false, only_discount: false, mem_min: 0, mem_max: 0, reaction: "", show: "", chart: false };
+  const target = "#/shops?product=" + encodeURIComponent(state.shopsFilter.sku);
+  if (location.hash === target) renderShops();
+  else location.hash = target;
 };
 
 window.toggleFav = async (kind, key, btn) => {
@@ -511,6 +513,7 @@ async function renderShops() {
       <button class="btn sec" id="openFilterBtn">⚙ Фильтры</button>
     </div>
     <div class="tabs-row" id="dayTabs">
+      ${f.sku ? `<button class="tab-btn on" id="clearSkuBtn" title="Сбросить фильтр по товару">Товар: ${esc(f.sku)} ✕</button><span class="sep-v"></span>` : ""}
       ${[["", "Все"], ["1", "1д"], ["2", "2д"], ["3", "3д"], ["7", "7д"], ["14", "14д"], ["30", "30д"], ["archive", "Архив"]].map(([v, l]) =>
         `<button class="tab-btn ${f.day === v ? "on" : ""}" data-day="${v}">${l}</button>`).join("")}
       <span class="sep-v"></span>
@@ -531,6 +534,7 @@ async function renderShops() {
   };
   $("sortShops").onchange = (e) => { f.sort = e.target.value; loadShops(false); };
   $("openFilterBtn").onclick = openFilterModal;
+  if ($("clearSkuBtn")) $("clearSkuBtn").onclick = () => { f.sku = ""; location.hash = "#/shops"; };
   $("moreShopsBtn").onclick = () => loadShops(true);
   $("dayTabs").querySelectorAll("[data-day]").forEach((b) => (b.onclick = () => {
     f.day = b.dataset.day;
@@ -852,6 +856,7 @@ async function route() {
 
   if (r === "shops") {
     if (params.get("product")) state.shopsFilter.sku = params.get("product");
+    else if (!queryPart) state.shopsFilter.sku = "";
     if (params.get("day")) state.shopsFilter.day = params.get("day");
     if (params.get("show")) state.shopsFilter.show = params.get("show");
     if (params.get("sort")) state.shopsFilter.sort = params.get("sort");
