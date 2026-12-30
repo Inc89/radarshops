@@ -608,49 +608,62 @@ async function renderProducts() {
         `<button class="tab-btn ${f.day === v ? "on" : ""}" data-d="${v}">${l}</button>`).join("")}
       <span style="margin-left:auto;font-size:12.5px;color:var(--muted)" id="prodCount">Загрузка…</span>
     </div>
-    <div class="grid prod-grid" id="prodGrid"></div>`;
+    <div class="grid prod-grid" id="prodGrid"></div>
+    <div style="text-align:center;margin-top:20px"><button class="btn sec" id="moreProdBtn" hidden>Показать ещё 40</button></div>`;
 
-  const loadP = async () => {
-    const p = new URLSearchParams({ q: f.q, sort: f.sort, day: String(f.day), only_stock: f.only_stock ? "1" : "0", limit: "40" });
-    const d = await api("/auth/api/radar/products?" + p.toString());
-    const items = d.items || [];
-    $("prodCount").textContent = `Товаров: ${num(d.total || 0)}`;
-    $("prodGrid").innerHTML = items.length ? items.map((x) => {
-      const isFav = state.favs.products.includes(x.key);
-      return `
-        <article class="card">
-          <div class="card-img" onclick="openProductFilter('${esc(x.key)}')">
-            ${x.cover ? `<img loading="lazy" src="${esc(x.cover)}" alt="">` : ""}
-            <span class="rank-badge">Потенциал ${x.potential}</span>
-            <button class="fav-btn ${isFav ? "on" : ""}" onclick="event.stopPropagation();toggleFav('product','${esc(x.key)}',this)">${isFav ? "♥" : "♡"}</button>
+  let prodOffset = 0, prodTotal = 0;
+  const prodCardHtml = (x) => {
+    const isFav = state.favs.products.includes(x.key);
+    return `
+      <article class="card">
+        <div class="card-img" onclick="openProductFilter('${esc(x.key)}')">
+          ${x.cover ? `<img loading="lazy" src="${esc(x.cover)}" alt="">` : ""}
+          <span class="rank-badge">Потенциал ${x.potential}</span>
+          <button class="fav-btn ${isFav ? "on" : ""}" onclick="event.stopPropagation();toggleFav('product','${esc(x.key)}',this)">${isFav ? "♥" : "♡"}</button>
+        </div>
+        <div class="card-body">
+          <div class="card-title" onclick="openProductFilter('${esc(x.key)}')">${esc(x.title)}</div>
+          <div class="card-grp">${esc(x.category)} · SKU ${esc(x.sku)}</div>
+          <div class="card-metrics">
+            ${x.price ? `<span class="price-tag">${rub(x.price)}</span>` : ""}
+            ${stockBadge(x.stock)}
+            <span class="num" style="color:#cbd5e1">👁 ${fmtCompact(x.views)}</span>
           </div>
-          <div class="card-body">
-            <div class="card-title" onclick="openProductFilter('${esc(x.key)}')">${esc(x.title)}</div>
-            <div class="card-grp">${esc(x.category)} · SKU ${esc(x.sku)}</div>
-            <div class="card-metrics">
-              ${x.price ? `<span class="price-tag">${rub(x.price)}</span>` : ""}
-              ${stockBadge(x.stock)}
-              <span class="num" style="color:#cbd5e1">👁 ${fmtCompact(x.views)}</span>
-            </div>
-            <div class="card-foot">
-              <span>${x.shops_count} шопсов · ${x.communities_count} каналов ${x.new_24h ? `(+${x.new_24h} за 24ч)` : ""}</span>
-              ${x.ozon_url ? `<a href="${esc(x.ozon_url)}" target="_blank" rel="noopener">Ozon ↗</a>` : ""}
-            </div>
+          <div class="card-foot">
+            <span>${x.shops_count} шопсов · ${x.communities_count} каналов ${x.new_24h ? `(+${x.new_24h} за 24ч)` : ""}</span>
+            ${x.ozon_url ? `<a href="${esc(x.ozon_url)}" target="_blank" rel="noopener">Ozon ↗</a>` : ""}
           </div>
-        </article>`;
-    }).join("") : `<div class="panel" style="grid-column:1/-1;padding:28px;text-align:center;color:var(--muted)">Товары не найдены</div>`;
+        </div>
+      </article>`;
   };
 
+  const loadP = async (append = false) => {
+    if (!append) prodOffset = 0;
+    const p = new URLSearchParams({ q: f.q, sort: f.sort, day: String(f.day), only_stock: f.only_stock ? "1" : "0", limit: "40", offset: String(prodOffset) });
+    const d = await api("/auth/api/radar/products?" + p.toString());
+    const items = d.items || [];
+    prodTotal = d.total || 0;
+    if (append) {
+      $("prodGrid").insertAdjacentHTML("beforeend", items.map(prodCardHtml).join(""));
+    } else {
+      $("prodGrid").innerHTML = items.length ? items.map(prodCardHtml).join("") : `<div class="panel" style="grid-column:1/-1;padding:28px;text-align:center;color:var(--muted)">Товары не найдены</div>`;
+    }
+    prodOffset += items.length;
+    $("prodCount").textContent = `Показано ${num(prodOffset)} из ${num(prodTotal)} товаров`;
+    $("moreProdBtn").hidden = prodOffset >= prodTotal;
+  };
+
+  $("moreProdBtn").onclick = () => loadP(true);
   let t = null;
-  $("qProd").oninput = (e) => { clearTimeout(t); t = setTimeout(() => { f.q = e.target.value.trim(); loadP(); }, 300); };
-  $("sortProd").onchange = (e) => { f.sort = e.target.value; loadP(); };
-  $("pOnlyStock").onchange = (e) => { f.only_stock = e.target.checked; loadP(); };
+  $("qProd").oninput = (e) => { clearTimeout(t); t = setTimeout(() => { f.q = e.target.value.trim(); loadP(false); }, 300); };
+  $("sortProd").onchange = (e) => { f.sort = e.target.value; loadP(false); };
+  $("pOnlyStock").onchange = (e) => { f.only_stock = e.target.checked; loadP(false); };
   $("pDays").querySelectorAll("[data-d]").forEach((b) => (b.onclick = () => {
     f.day = Number(b.dataset.d);
     $("pDays").querySelectorAll("[data-d]").forEach((x) => x.classList.toggle("on", x === b));
-    loadP();
+    loadP(false);
   }));
-  await loadP();
+  await loadP(false);
 }
 
 async function renderShopDetail(shopUrl) {

@@ -34,6 +34,19 @@ function readBody(req) {
   return b || {};
 }
 
+async function sbPaged(baseQuery, maxPages = 10) {
+  const pages = await Promise.all(
+    Array.from({ length: maxPages }, (_, i) =>
+      sb(`${baseQuery}&limit=1000&offset=${i * 1000}`).catch(() => [])
+    )
+  );
+  const out = [];
+  for (const p of pages) {
+    if (Array.isArray(p) && p.length) out.push(...p);
+  }
+  return out;
+}
+
 async function handleToday(req, res) {
   const nowSec = Math.floor(Date.now() / 1000);
   const since30d = nowSec - 30 * 86400;
@@ -41,8 +54,8 @@ async function handleToday(req, res) {
   const since24h = nowSec - 86400;
 
   const [recent48h, monthRows, hotFeed] = await Promise.all([
-    sb(`shops?select=url,title,head,grp,members,views,sn,pot,hot,date,price,stock,sku,akey,img&date=gte.${since48h}&order=date.desc&limit=5000`).catch(() => []),
-    sb(`shops?select=date&date=gte.${since30d}&limit=10000`).catch(() => []),
+    sbPaged(`shops?select=url,title,head,grp,members,views,sn,pot,hot,date,price,stock,sku,akey,img&date=gte.${since48h}&order=date.desc`, 6),
+    sbPaged(`shops?select=date&date=gte.${since30d}&order=date.desc`, 10),
     sb(`shops?select=*&date=gte.${since48h}&order=sn.desc&limit=16`).catch(() => []),
   ]);
 
@@ -147,14 +160,14 @@ async function handleProducts(req, res) {
   const sort = String(q.get('sort') || 'potential');
   const onlyStock = q.get('only_stock') === '1';
   const day = int(q.get('day'), 0, 0, 365);
-  const limit = int(q.get('limit'), 24, 1, 100);
-  const offset = int(q.get('offset'), 0, 0, 5000);
+  const limit = int(q.get('limit'), 40, 1, 100);
+  const offset = int(q.get('offset'), 0, 0, 50000);
 
   const nowSec = Math.floor(Date.now() / 1000);
   const since24h = nowSec - 86400;
-  let filter = 'select=url,sku,akey,title,head,img,price,old_price,stock,views,sn,pot,grp,date&order=date.desc&limit=4000';
+  let filter = 'select=url,sku,akey,title,head,img,price,old_price,stock,views,sn,pot,grp,date&order=date.desc';
   if (day > 0) filter += `&date=gte.${nowSec - day * 86400}`;
-  const rows = await sb(`shops?${filter}`).catch(() => []);
+  const rows = await sbPaged(`shops?${filter}`, 12);
 
   const byKey = new Map();
   for (const r of Array.isArray(rows) ? rows : []) {
