@@ -1,4 +1,4 @@
-const { cors, send, getStats, sb, int, sanitizeQ, ownerPath, ozonUrl } = require('../../../lib/api');
+const { cors, send, getStats, sb, int, sanitizeQ, ownerPath, ozonUrl, getUserSession, isAdminSession } = require('../../../lib/api');
 
 const CATEGORIES = [
   ['Красота и здоровье', /крем|сыворотк|маск[аи]|шампун|бальзам|помад|тушь|тени|румян|витамин|бад|коллаген|магний|омега|пилюл|капсул|зубн|парфюм|духи|гель для|скраб|эпилятор|космет|уход за|волос|лиц[ао]|ногт|маникюр|массажер|тонометр/i],
@@ -47,7 +47,7 @@ async function sbPaged(baseQuery, maxPages = 10) {
   return out;
 }
 
-async function handleToday(req, res) {
+async function handleToday(req, res, isAuthed) {
   const nowSec = Math.floor(Date.now() / 1000);
   const since48h = nowSec - 48 * 3600;
   const since24h = nowSec - 86400;
@@ -129,8 +129,10 @@ async function handleToday(req, res) {
     },
   ];
 
+  const feedList = Array.isArray(hotFeed) ? hotFeed : [];
   return send(res, 200, {
     ok: true,
+    gated: !isAuthed,
     updated_at: nowSec,
     tiles: {
       new_24h: new24h,
@@ -143,7 +145,7 @@ async function handleToday(req, res) {
     days,
     days_total: daysTotal,
     advice,
-    feed: Array.isArray(hotFeed) ? hotFeed : [],
+    feed: isAuthed ? feedList : feedList.slice(0, 6).map((x) => ({ ...x, full_text: '' })),
   });
 }
 
@@ -160,7 +162,7 @@ async function handleCategories(req, res) {
   return send(res, 200, { ok: true, items });
 }
 
-async function handleProducts(req, res) {
+async function handleProducts(req, res, isAuthed) {
   const q = new URL(req.url, 'http://localhost').searchParams;
   const search = sanitizeQ(q.get('q')).toLowerCase();
   const sort = String(q.get('sort') || 'potential');
@@ -263,10 +265,14 @@ async function handleProducts(req, res) {
   list.sort(sorters[sort] || sorters.potential);
 
   const total = list.length;
-  return send(res, 200, { ok: true, total, items: list.slice(offset, offset + limit) });
+  if (!isAuthed) {
+    return send(res, 200, { ok: true, gated: true, total, items: list.slice(0, 9) });
+  }
+  return send(res, 200, { ok: true, gated: false, total, items: list.slice(offset, offset + limit) });
 }
 
-async function handleShopDetail(req, res) {
+async function handleShopDetail(req, res, isAuthed) {
+  if (!isAuthed) return send(res, 401, { ok: false, need_auth: true, error: 'Авторизуйтесь через VK ID' });
   const q = new URL(req.url, 'http://localhost').searchParams;
   const shopUrl = String(q.get('url') || '').trim();
   if (!shopUrl) return send(res, 400, { ok: false, error: 'Missing url' });
@@ -328,8 +334,14 @@ async function handleShopDetail(req, res) {
   });
 }
 
-async function handleFavorites(req, res) {
-  const KEY = 'favorites_default';
+async function handleFavorites(req, res, user) {
+  if (!user || !user.uid) {
+    if (req.method === 'GET') {
+      return send(res, 200, { ok: true, need_auth: true, shops: [], products: [], shop_items: [] });
+    }
+    return send(res, 401, { ok: false, need_auth: true, error: 'Авторизуйтесь через VK ID' });
+  }
+  const KEY = `favorites_${String(user.uid).replace(/\D/g, '') || 'default'}`;
   const loadList = async () => {
     const rows = await sb(`settings?key=eq.${KEY}&select=value&limit=1`).catch(() => []);
     const val = Array.isArray(rows) && rows[0]?.value ? rows[0].value : { shops: [], products: [] };
@@ -387,13 +399,15 @@ module.exports = async (req, res) => {
   cors(res);
   if (req.method === 'OPTIONS') { res.statusCode = 204; return res.end(); }
   try {
+    const user = getUserSession(req);
+    const isAuthed = !!user || await isAdminSession(req);
     const urlObj = new URL(req.url, 'http://localhost');
     const p = urlObj.pathname;
-    if (p.endsWith('/today')) return await handleToday(req, res);
+    if (p.endsWith('/today')) return await handleToday(req, res, isAuthed);
     if (p.endsWith('/categories')) return await handleCategories(req, res);
-    if (p.endsWith('/products')) return await handleProducts(req, res);
-    if (p.endsWith('/shop')) return await handleShopDetail(req, res);
-    if (p.endsWith('/favorites')) return await handleFavorites(req, res);
+    if (p.endsWith('/products')) return await handleProducts(req, res, isAuthed);
+    if (p.endsWith('/shop')) return await handleShopDetail(req, res, isAuthed);
+    if (p.endsWith('/favorites')) return await handleFavorites(req, res, user);
     return send(res, 200, await getStats());
   } catch (e) {
     send(res, 500, { error: e.message });

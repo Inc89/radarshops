@@ -5,6 +5,9 @@
   "outputDirectory": "public",
   "rewrites": [
     { "source": "/auth/me", "destination": "/api/auth/me" },
+    { "source": "/auth/login", "destination": "/api/auth/me?action=login" },
+    { "source": "/auth/logout", "destination": "/api/auth/me?action=logout" },
+    { "source": "/auth/vkid/:action", "destination": "/api/auth/me?action=:action" },
     { "source": "/auth/api/ext/:action", "destination": "/api/auth/api/ext" },
     { "source": "/auth/api/radar/:action*", "destination": "/api/auth/api/stats" },
     { "source": "/auth/api/:path*", "destination": "/api/auth/api/:path*" }

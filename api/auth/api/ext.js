@@ -1,4 +1,4 @@
-const { send, sb, cors } = require('../../../lib/api');
+const { send, sb, cors, getUserSession, isAdminSession } = require('../../../lib/api');
 
 function readBody(req) {
   let body = req.body;
@@ -154,10 +154,11 @@ module.exports = async (req, res) => {
       if (req.method !== 'POST') {
         return send(res, 405, { ok: false, error: 'Method not allowed' });
       }
+      const user = getUserSession(req);
       const body = readBody(req);
       const items = Array.isArray(body.items) ? body.items : [];
       const acc = body.account || {};
-      const uid = 852186094;
+      const uid = String(acc.vkid || (user && user.uid) || '852186094').replace(/\D/g, '') || '852186094';
       const key = `ext_cabinet_${uid}`;
       const nowSec = Math.floor(Date.now() / 1000);
       const todayMsk = new Date(Date.now() + 3 * 3600 * 1000).toISOString().slice(0, 10);
@@ -204,7 +205,12 @@ module.exports = async (req, res) => {
       return send(res, 200, { ok: true, count: items.length, last: nowSec });
     }
 
-    const uid = Number(urlObj.searchParams.get('uid') || 852186094);
+    const user = getUserSession(req);
+    const isAdmin = await isAdminSession(req);
+    if (!user && !isAdmin) {
+      return send(res, 401, { ok: false, need_auth: true, uid: null, sync: null, items: [], days: [] });
+    }
+    const uid = String((user && user.uid) || urlObj.searchParams.get('uid') || 852186094).replace(/\D/g, '') || '852186094';
     const key = `ext_cabinet_${uid}`;
     const rows = await sb(`settings?key=eq.${encodeURIComponent(key)}&select=value&limit=1`);
     const val = Array.isArray(rows) && rows[0]?.value ? rows[0].value : null;

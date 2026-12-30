@@ -41,6 +41,27 @@ button,input,select{font:inherit;color:inherit}
 .side-foot{border-top:1px solid var(--line);padding-top:12px;display:flex;flex-direction:column;gap:8px;font-size:12px;color:var(--muted)}
 .side-stat{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px;line-height:1.5}
 .side-stat b{color:#fff}
+.side-user{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px}
+.side-user-top{display:flex;align-items:center;gap:9px;min-width:0}
+.side-user-ava{width:34px;height:34px;border-radius:999px;background:#1f2b45;object-fit:cover;flex:none;display:grid;place-items:center;font-weight:700;color:#cbd5e1;font-size:13px}
+.side-user-meta{flex:1;min-width:0}
+.side-user-name{color:#fff;font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.side-user-role{font-size:11px;color:var(--muted);display:flex;align-items:center;gap:6px;margin-top:1px}
+.role-adm{background:rgba(245,183,0,.16);color:#fbbf24;padding:1px 6px;border-radius:999px;font-weight:700;font-size:10px}
+.vk-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:38px;padding:0 16px;border-radius:10px;border:0;background:#0077ff;color:#fff!important;font-weight:600;font-size:13px;cursor:pointer;text-decoration:none!important;transition:.15s;white-space:nowrap}
+.vk-btn:hover{background:#0066db;filter:brightness(1.04);text-decoration:none!important}
+.vk-btn.sm{height:33px;padding:0 12px;font-size:12.5px;border-radius:9px;width:100%}
+
+/* Auth Gate (3 visible rows + blurred tail + overlay) */
+.gate-wrap{position:relative;margin-top:12px;border-radius:16px;overflow:hidden;min-height:270px}
+.gate-blur{pointer-events:none;user-select:none;filter:blur(7px) brightness(.5);opacity:.5;max-height:330px;overflow:hidden}
+.gate-blur::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(11,16,32,.2) 0%,rgba(11,16,32,.92) 55%,#0b1020 100%);pointer-events:none}
+.gate-overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:18px;z-index:2}
+.gate-card{background:rgba(19,27,46,.94);backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.14);border-radius:18px;padding:24px;max-width:440px;width:100%;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,.6);display:flex;flex-direction:column;align-items:center;gap:10px}
+.gate-card h3{margin:0;font-size:19px;color:#fff}
+.gate-card p{margin:0;font-size:13px;color:#cbd5e1;line-height:1.45}
+@media(max-width:1160px){.gate-grid-3 > :nth-child(n+7){display:none!important}}
+@media(max-width:960px){.gate-grid-2 > :nth-child(n+4),.gate-grid-3 > :nth-child(n+4){display:none!important}}
 
 .main-col{min-width:0;display:flex;flex-direction:column}
 .topbar{position:sticky;top:0;z-index:20;background:rgba(11,16,32,.86);backdrop-filter:blur(12px);border-bottom:1px solid var(--line);padding:12px 24px;display:flex;align-items:center;gap:12px}
@@ -251,11 +272,12 @@ button,input,select{font:inherit;color:inherit}
       <a href="#/my" data-route="my"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 16V8h3.5a2.5 2.5 0 0 1 0 5H9.5M8 15h5"/></svg>Мои шопсы<span class="pill-new">новое</span></a>
       <a href="#/favorites" data-route="favorites"><svg viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78L12 21.23l8.84-8.84a5.5 5.5 0 0 0 0-7.78z"/></svg>Избранное</a>
       <a href="#/profile" data-route="profile"><svg viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>Профиль</a>
-      <a href="/admin/" target="_blank"><svg viewBox="0 0 24 24"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>API и Админка ↗</a>
+      <a href="/admin/" id="navAdminLink" target="_blank" hidden><svg viewBox="0 0 24 24"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>API и Админка ↗</a>
+      <a href="/extension/radarshops-extension.zip" download><svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>Расширение Chrome</a>
     </nav>
     <div class="side-foot">
       <div class="side-stat" id="sideStat">Загрузка базы…</div>
-      <a class="btn sec sm" href="/extension/radarshops-extension.zip" download>⬇ Расширение Chrome</a>
+      <div class="side-user" id="sideUser"></div>
     </div>
   </aside>
 
@@ -376,6 +398,8 @@ const ago = (ts) => {
 };
 
 const state = {
+  user: { auth: false, uid: null, name: "", avatar: "", is_admin: false, vkid_ready: true },
+  authErr: "",
   favs: { shops: [], products: [] },
   categories: [],
   shopsFilter: { q: "", day: "", kind: "", source: "", sort: "growth_hour", order: "desc", sku: "", views_min: 0, price_min: "", price_max: "", min_stock: "", category: "", only_price: false, only_discount: false, mem_min: 0, mem_max: 0, reaction: "", show: "", chart: false },
@@ -401,7 +425,74 @@ const ICO = {
   cal: `<svg class="i14" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="3"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>`,
   bulb: `<svg class="i16" viewBox="0 0 24 24"><path d="M9 18h6M10 22h4M15.09 14c.18-.98.65-1.74 1.41-2.5A4.65 4.65 0 0 0 18 8 6 6 0 0 0 6 8c0 1 .23 2.23 1.5 3.5A4.61 4.61 0 0 1 8.91 14"/></svg>`,
   bolt: `<svg class="i16" viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>`,
+  lock: `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fbbf24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>`,
+  vk: `<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12.785 16.241s.288-.032.436-.194c.136-.148.132-.427.132-.427s-.02-1.304.587-1.496c.598-.189 1.367 1.26 2.182 1.818.616.422 1.084.33 1.084.33l2.178-.03s1.139-.07.599-.964c-.044-.073-.314-.661-1.618-1.869-1.366-1.265-1.183-1.06.462-3.248.999-1.331 1.398-2.144 1.273-2.491-.119-.332-.855-.244-.855-.244l-2.453.015s-.182-.025-.317.056c-.131.079-.216.263-.216.263s-.388 1.03-.905 1.906c-1.091 1.85-1.528 1.948-1.707 1.832-.416-.27-.312-1.085-.312-1.663 0-1.807.274-2.56-.534-2.755-.268-.065-.466-.108-1.153-.115-.881-.009-1.627.003-2.05.21-.281.138-.498.445-.366.463.164.022.534.1.73.367.253.344.244 1.116.244 1.116s.145 2.126-.34 2.39c-.332.181-.789-.189-1.768-1.878-.502-.865-.88-1.82-.88-1.82s-.073-.179-.203-.275c-.158-.116-.378-.153-.378-.153l-2.332.015s-.35.01-.478.162c-.114.135-.009.414-.009.414s1.825 4.268 3.892 6.418c1.894 1.972 4.046 1.842 4.046 1.842h.974z"/></svg>`,
 };
+
+function loginUrl() {
+  return "/auth/login?next=" + encodeURIComponent(location.pathname + location.search + location.hash);
+}
+
+function authGateHtml(cols, previewCardsHtml) {
+  const placeholder = previewCardsHtml || `<div class="panel" style="height:220px"></div>`.repeat(cols || 2);
+  return `
+    <div class="gate-wrap">
+      <div class="gate-blur"><div class="grid ${cols === 3 ? "prod-grid" : ""}">${placeholder}</div></div>
+      <div class="gate-overlay">
+        <div class="gate-card">
+          <div>${ICO.lock}</div>
+          <h3>Авторизуйся</h3>
+          <p>Доступ ко всем шопсам, поиску, фильтрам, остаткам AdBlogger, товарам и аналитике открывается после входа через VK ID.</p>
+          <a class="vk-btn" href="${esc(loginUrl())}">${ICO.vk} Войти через VK ID</a>
+          ${!state.user.vkid_ready ? `<div style="font-size:11.5px;color:#fbbf24">Вход заработает сразу после указания VK ID App ID в Админке</div>` : ""}
+        </div>
+      </div>
+    </div>`;
+}
+
+function authRequiredPanel(text) {
+  return `
+    <div class="panel" style="padding:36px 24px;text-align:center;max-width:520px;margin:24px auto;display:flex;flex-direction:column;align-items:center;gap:12px">
+      <div>${ICO.lock}</div>
+      <h3 style="margin:0;font-size:20px;color:#fff">Авторизуйся</h3>
+      <p style="margin:0;color:var(--muted);font-size:13.5px;line-height:1.5">${esc(text || "Полный функционал сервиса доступен только авторизованным пользователям.")}</p>
+      <a class="vk-btn" href="${esc(loginUrl())}">${ICO.vk} Войти через VK ID</a>
+      ${!state.user.vkid_ready ? `<div style="font-size:12px;color:#fbbf24">Вход заработает после указания VK ID App ID в Админке</div>` : ""}
+    </div>`;
+}
+
+function renderSidebarUser() {
+  const adm = $("navAdminLink");
+  if (adm) adm.hidden = !state.user.is_admin;
+  const el = $("sideUser");
+  if (!el) return;
+  const u = state.user;
+  if (!u.auth) {
+    el.innerHTML = `
+      <div class="side-user-top">
+        <div class="side-user-ava">?</div>
+        <div class="side-user-meta">
+          <div class="side-user-name">Пользователь</div>
+          <div class="side-user-role">Гость · 3 строки</div>
+        </div>
+      </div>
+      <a class="vk-btn sm" href="${esc(loginUrl())}">${ICO.vk} Войти через VK ID</a>`;
+    return;
+  }
+  const ini = esc((u.name || "VK").slice(0, 2).toUpperCase());
+  el.innerHTML = `
+    <div class="side-user-top">
+      ${u.avatar ? `<img class="side-user-ava" src="${esc(u.avatar)}" alt="">` : `<div class="side-user-ava">${ini}</div>`}
+      <div class="side-user-meta">
+        <div class="side-user-name">${esc(u.name)}</div>
+        <div class="side-user-role">${u.is_admin ? `<span class="role-adm">Админ</span>` : `Пользователь`} · ID ${esc(u.uid)}</div>
+      </div>
+    </div>
+    <div style="display:flex;gap:6px">
+      <a class="btn sec sm" style="flex:1;height:28px;font-size:11.5px" href="#/profile">Профиль</a>
+      <a class="btn sec sm" style="height:28px;font-size:11.5px" href="/auth/vkid/logout">Выйти</a>
+    </div>`;
+}
 
 function stockBadge(stock, sku = "") {
   const attr = sku ? ` data-adb-sku="${esc(sku)}"` : "";
@@ -444,6 +535,7 @@ function shopCardHtml(s, idx) {
 }
 
 window.openProductFilter = (sku) => {
+  if (!state.user.auth) { location.href = loginUrl(); return; }
   state.shopsFilter = { q: "", day: "", kind: "", source: "", sort: "growth_hour", order: "desc", sku: String(sku || "").trim(), views_min: 0, price_min: "", price_max: "", min_stock: "", category: "", only_price: false, only_discount: false, mem_min: 0, mem_max: 0, reaction: "", show: "", chart: false };
   const target = "#/shops?product=" + encodeURIComponent(state.shopsFilter.sku);
   if (location.hash === target) renderShops();
@@ -451,6 +543,7 @@ window.openProductFilter = (sku) => {
 };
 
 window.toggleFav = async (kind, key, btn) => {
+  if (!state.user.auth) { location.href = loginUrl(); return; }
   const res = await api("/auth/api/radar/favorites", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -579,9 +672,15 @@ async function renderToday() {
         <h2 style="margin:0;font-size:17px;display:inline-flex;align-items:center;gap:8px"><span style="color:#fb923c;display:inline-flex">${ICO.flame}</span> Взлетают сейчас</h2>
         <a class="btn sec sm" href="#/shops?show=hot">Смотреть все ›</a>
       </div>
-      <div class="grid">${(d.feed || []).slice(0, 12).map((s, i) => shopCardHtml(s, i)).join("")}</div>`;
+      ${(() => {
+        const feed = d.feed || [];
+        if (state.user.auth) return `<div class="grid">${feed.slice(0, 12).map((s, i) => shopCardHtml(s, i)).join("")}</div>`;
+        const vis = feed.slice(0, 6).map((s, i) => shopCardHtml(s, i)).join("");
+        const blur = feed.slice(0, 4).map((s, i) => shopCardHtml(s, i)).join("");
+        return `<div class="grid gate-grid-2">${vis}</div>${authGateHtml(2, blur)}`;
+      })()}`;
     if ($("toggleNichesBtn")) $("toggleNichesBtn").onclick = () => { showAllNiches = !showAllNiches; paintToday(); };
-    requestAdbStocks((d.feed || []).slice(0, 12).filter(needsStockFetch).map((s) => s.sku || s.akey));
+    requestAdbStocks((d.feed || []).slice(0, state.user.auth ? 12 : 6).filter(needsStockFetch).map((s) => s.sku || s.akey));
   };
   paintToday();
 }
@@ -628,13 +727,20 @@ async function loadShops(append = false) {
 function paintShopsGrid() {
   const g = $("shopsGrid");
   if (!g) return;
-  $("shopsCount").textContent = `Найдено: ${num(state.shopsTotal)}`;
-  g.innerHTML = state.shopsList.length
-    ? state.shopsList.map((s, i) => shopCardHtml(s, i)).join("")
+  const gated = !state.user.auth;
+  $("shopsCount").textContent = gated ? `Превью (3 строки) из ${num(state.shopsTotal)}` : `Найдено: ${num(state.shopsTotal)}`;
+  const showList = gated ? state.shopsList.slice(0, 6) : state.shopsList;
+  g.className = gated ? "grid gate-grid-2" : "grid";
+  g.innerHTML = showList.length
+    ? showList.map((s, i) => shopCardHtml(s, i)).join("")
     : `<div class="panel" style="grid-column:1/-1;padding:28px;text-align:center;color:var(--muted)">По выбранным фильтрам ничего не найдено</div>`;
+  const gateMount = $("shopsGateMount");
+  if (gateMount) {
+    gateMount.innerHTML = gated ? authGateHtml(2, showList.slice(0, 4).map((s, i) => shopCardHtml(s, i)).join("")) : "";
+  }
   const more = $("moreShopsBtn");
-  if (more) more.hidden = state.shopsList.length >= state.shopsTotal;
-  requestAdbStocks(state.shopsList.filter(needsStockFetch).map((s) => s.sku || s.akey));
+  if (more) more.hidden = gated || state.shopsList.length >= state.shopsTotal;
+  requestAdbStocks(showList.filter(needsStockFetch).map((s) => s.sku || s.akey));
 }
 
 async function renderShops() {
@@ -669,27 +775,32 @@ async function renderShops() {
       <span style="margin-left:auto;font-size:12.5px;color:var(--muted)" id="shopsCount">Загрузка…</span>
     </div>
     <div class="grid" id="shopsGrid"></div>
+    <div id="shopsGateMount"></div>
     <div style="text-align:center;margin-top:20px"><button class="btn sec" id="moreShopsBtn" hidden>Еще</button></div>`;
 
   let qTimer = null;
+  const requireAuthAction = () => { if (!state.user.auth) { location.href = loginUrl(); return true; } return false; };
   $("qShops").oninput = (e) => {
+    if (requireAuthAction()) return;
     clearTimeout(qTimer);
     qTimer = setTimeout(() => { f.q = e.target.value.trim(); loadShops(false); }, 300);
   };
-  $("sortShops").onchange = (e) => { f.sort = e.target.value; loadShops(false); };
-  $("openFilterBtn").onclick = openFilterModal;
-  $("adbSyncCatalogBtn").onclick = () => triggerAdbCatalogSync(() => loadShops(false));
+  $("sortShops").onchange = (e) => { if (requireAuthAction()) return; f.sort = e.target.value; loadShops(false); };
+  $("openFilterBtn").onclick = () => { if (!requireAuthAction()) openFilterModal(); };
+  $("adbSyncCatalogBtn").onclick = () => { if (!requireAuthAction()) triggerAdbCatalogSync(() => loadShops(false)); };
   if ($("clearSkuBtn")) $("clearSkuBtn").onclick = () => { f.sku = ""; location.hash = "#/shops"; };
   if ($("clearSrcBtn")) $("clearSrcBtn").onclick = () => { f.source = ""; renderShops(); };
   if ($("clearCatBtn")) $("clearCatBtn").onclick = () => { f.category = ""; renderShops(); };
   if ($("clearShowBtn")) $("clearShowBtn").onclick = () => { f.show = ""; renderShops(); };
   $("moreShopsBtn").onclick = () => loadShops(true);
   $("dayTabs").querySelectorAll("[data-day]").forEach((b) => (b.onclick = () => {
+    if (requireAuthAction()) return;
     f.day = (f.day === b.dataset.day && b.dataset.day !== "") ? "" : b.dataset.day;
     $("dayTabs").querySelectorAll("[data-day]").forEach((x) => x.classList.toggle("on", x.dataset.day === f.day));
     loadShops(false);
   }));
   $("dayTabs").querySelectorAll("[data-kind]").forEach((b) => (b.onclick = () => {
+    if (requireAuthAction()) return;
     f.kind = (f.kind === b.dataset.kind && b.dataset.kind !== "") ? "" : b.dataset.kind;
     $("dayTabs").querySelectorAll("[data-kind]").forEach((x) => x.classList.toggle("on", x.dataset.kind === f.kind));
     loadShops(false);
@@ -720,6 +831,7 @@ async function renderProducts() {
       <span style="margin-left:auto;font-size:12.5px;color:var(--muted)" id="prodCount">Загрузка…</span>
     </div>
     <div class="grid prod-grid" id="prodGrid"></div>
+    <div id="prodGateMount"></div>
     <div style="text-align:center;margin-top:20px"><button class="btn sec" id="moreProdBtn" hidden>Еще</button></div>`;
 
   let prodOffset = 0, prodTotal = 0;
@@ -752,26 +864,33 @@ async function renderProducts() {
     if (!append) prodOffset = 0;
     const p = new URLSearchParams({ q: f.q, sort: f.sort, day: String(f.day), only_stock: f.only_stock ? "1" : "0", limit: "42", offset: String(prodOffset) });
     const d = await api("/auth/api/radar/products?" + p.toString());
-    const items = d.items || [];
+    const gated = !state.user.auth || !!d.gated;
+    const items = gated ? (d.items || []).slice(0, 9) : (d.items || []);
     prodTotal = d.total || 0;
-    if (append) {
+    $("prodGrid").className = gated ? "grid prod-grid gate-grid-3" : "grid prod-grid";
+    if (append && !gated) {
       $("prodGrid").insertAdjacentHTML("beforeend", items.map(prodCardHtml).join(""));
     } else {
       $("prodGrid").innerHTML = items.length ? items.map(prodCardHtml).join("") : `<div class="panel" style="grid-column:1/-1;padding:28px;text-align:center;color:var(--muted)">Товары не найдены</div>`;
     }
     prodOffset += items.length;
-    $("prodCount").textContent = `Показано ${num(prodOffset)} из ${num(prodTotal)} товаров`;
-    $("moreProdBtn").hidden = prodOffset >= prodTotal;
+    $("prodCount").textContent = gated ? `Превью (3 строки) из ${num(prodTotal)} товаров` : `Показано ${num(prodOffset)} из ${num(prodTotal)} товаров`;
+    $("moreProdBtn").hidden = gated || prodOffset >= prodTotal;
+    if ($("prodGateMount")) {
+      $("prodGateMount").innerHTML = gated ? authGateHtml(3, items.slice(0, 3).map(prodCardHtml).join("")) : "";
+    }
     requestAdbStocks(items.filter(needsStockFetch).map((x) => x.sku));
   };
 
   $("moreProdBtn").onclick = () => loadP(true);
   let t = null;
-  $("qProd").oninput = (e) => { clearTimeout(t); t = setTimeout(() => { f.q = e.target.value.trim(); loadP(false); }, 300); };
-  $("sortProd").onchange = (e) => { f.sort = e.target.value; loadP(false); };
-  $("pOnlyStock").onchange = (e) => { f.only_stock = e.target.checked; loadP(false); };
-  $("adbSyncCatalogBtn").onclick = () => triggerAdbCatalogSync(() => loadP(false));
+  const requireAuthProd = () => { if (!state.user.auth) { location.href = loginUrl(); return true; } return false; };
+  $("qProd").oninput = (e) => { if (requireAuthProd()) return; clearTimeout(t); t = setTimeout(() => { f.q = e.target.value.trim(); loadP(false); }, 300); };
+  $("sortProd").onchange = (e) => { if (requireAuthProd()) return; f.sort = e.target.value; loadP(false); };
+  $("pOnlyStock").onchange = (e) => { if (requireAuthProd()) return; f.only_stock = e.target.checked; loadP(false); };
+  $("adbSyncCatalogBtn").onclick = () => { if (!requireAuthProd()) triggerAdbCatalogSync(() => loadP(false)); };
   $("pDays").querySelectorAll("[data-d]").forEach((b) => (b.onclick = () => {
+    if (requireAuthProd()) return;
     f.day = Number(b.dataset.d);
     $("pDays").querySelectorAll("[data-d]").forEach((x) => x.classList.toggle("on", x === b));
     loadP(false);
@@ -781,11 +900,19 @@ async function renderProducts() {
 
 async function renderShopDetail(shopUrl) {
   $("pageTitle").textContent = "Карточка шопса";
+  if (!state.user.auth) {
+    $("view").innerHTML = authRequiredPanel("Полная карточка шопса, график просмотров, остатки AdBlogger и список конкурентов доступны после входа через VK ID.");
+    return;
+  }
   $("view").innerHTML = `<div class="panel" style="padding:24px;color:var(--muted)">Загружаю карточку…</div>`;
   const [d, ext] = await Promise.all([
     api("/auth/api/radar/shop?url=" + encodeURIComponent(shopUrl)),
     api("/auth/api/ext/me").catch(() => ({ items: [] })),
   ]);
+  if (d && d.need_auth) {
+    $("view").innerHTML = authRequiredPanel();
+    return;
+  }
   if (!d.ok || !d.item) { $("view").innerHTML = `<div class="panel" style="padding:24px">Шопс не найден</div>`; return; }
   const s = d.item;
   const media = Array.isArray(s.media) && s.media.length ? s.media : (s.img ? [s.img] : []);
@@ -1032,6 +1159,10 @@ function requestExtSync(auto = false) {
 
 async function renderMy(forceFetch = false) {
   $("pageTitle").textContent = "Мои шопсы";
+  if (!state.user.auth) {
+    $("view").innerHTML = authRequiredPanel("Статистика вашего кабинета VK AdBlogger, заказы и прогноз дохода доступны после авторизации через VK ID.");
+    return;
+  }
   if (Date.now() - myAutoSyncedAt > 60 * 1000) {
     myAutoSyncedAt = Date.now();
     requestExtSync(true);
@@ -1039,6 +1170,10 @@ async function renderMy(forceFetch = false) {
   if (!myCached || forceFetch) {
     $("view").innerHTML = `<div class="panel" style="padding:24px;color:var(--muted)">Загружаю статистику AdBlogger…</div>`;
     myCached = await api("/auth/api/ext/me");
+  }
+  if (myCached && myCached.need_auth) {
+    $("view").innerHTML = authRequiredPanel();
+    return;
   }
   const d = myCached || { items: [], days: [], sync: null };
   const allItems = Array.isArray(d.items) ? d.items : [];
@@ -1311,8 +1446,16 @@ async function renderMy(forceFetch = false) {
 
 async function renderFavorites() {
   $("pageTitle").textContent = "Избранное";
+  if (!state.user.auth) {
+    $("view").innerHTML = authRequiredPanel("Сохраняйте удачные шопсы и товары в избранное после авторизации через VK ID.");
+    return;
+  }
   $("view").innerHTML = `<div class="panel" style="padding:24px;color:var(--muted)">Загружаю избранное…</div>`;
   const d = await api("/auth/api/radar/favorites?full=1");
+  if (d && d.need_auth) {
+    $("view").innerHTML = authRequiredPanel();
+    return;
+  }
   state.favs = { shops: d.shops || [], products: d.products || [] };
   const items = d.shop_items || [];
   $("view").innerHTML = items.length
@@ -1323,17 +1466,32 @@ async function renderFavorites() {
 
 function renderProfile() {
   $("pageTitle").textContent = "Профиль и Расширение";
+  const u = state.user;
   $("view").innerHTML = `
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px">
-      <div class="panel" style="padding:20px">
-        <h3 style="margin:0 0 8px">Расширение «Шопс Завод» для Chrome</h3>
-        <p style="color:var(--muted);font-size:13px">Показывает на карточках VK AdBlogger реальную комиссию в ₽ от цены Ozon, остатки на складе AdBlogger и шопсы конкурентов, а также синхронизирует вашу статистику и остатки в сервис.</p>
-        <a class="btn" href="/extension/radarshops-extension.zip" download>⬇ Скачать расширение (ZIP)</a>
+      <div class="panel" style="padding:20px;display:flex;flex-direction:column;gap:12px">
+        <h3 style="margin:0">Аккаунт VK ID</h3>
+        ${u.auth ? `
+          <div style="display:flex;align-items:center;gap:12px">
+            ${u.avatar ? `<img src="${esc(u.avatar)}" width="48" height="48" style="border-radius:999px;object-fit:cover">` : `<div class="side-user-ava" style="width:48px;height:48px;font-size:16px">${esc((u.name || "VK").slice(0, 2).toUpperCase())}</div>`}
+            <div>
+              <div style="font-weight:700;font-size:15px;color:#fff">${esc(u.name)}</div>
+              <div style="font-size:12.5px;color:var(--muted)">VK ID: <code>${esc(u.uid)}</code> · ${u.is_admin ? `<span class="role-adm">Админ</span>` : "Пользователь"}</div>
+            </div>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            ${u.is_admin ? `<a class="btn sm" href="/admin/" target="_blank">Открыть Админку ↗</a>` : ""}
+            <a class="btn sec sm" href="/auth/vkid/logout">Выйти из аккаунта</a>
+          </div>
+        ` : `
+          <p style="color:var(--muted);font-size:13px;margin:0">Войдите через VK ID, чтобы открыть все шопсы, фильтры, избранное и статистику AdBlogger.</p>
+          <div><a class="vk-btn" href="${esc(loginUrl())}">${ICO.vk} Войти через VK ID</a></div>
+        `}
       </div>
-      <div class="panel" style="padding:20px">
-        <h3 style="margin:0 0 8px">Управление API и системой</h3>
-        <p style="color:var(--muted);font-size:13px">Выпуск API-ключей для внешнего софта, диагностика базы и документация API.</p>
-        <a class="btn sec" href="/admin/" target="_blank">Открыть Админку ↗</a>
+      <div class="panel" style="padding:20px;display:flex;flex-direction:column;gap:12px">
+        <h3 style="margin:0">Расширение «Шопс Завод» для Chrome</h3>
+        <p style="color:var(--muted);font-size:13px;margin:0">Показывает на карточках VK AdBlogger реальную комиссию в ₽ от цены Ozon, остатки на складе AdBlogger и шопсы конкурентов, а также синхронизирует вашу статистику и остатки в сервис.</p>
+        <div><a class="btn" href="/extension/radarshops-extension.zip" download>⬇ Скачать расширение (ZIP)</a></div>
       </div>
     </div>`;
 }
@@ -1433,11 +1591,41 @@ $("refreshBtn").onclick = () => {
 window.addEventListener("hashchange", route);
 
 (async function init() {
-  const [st, cats, fav] = await Promise.all([
+  const qs = new URLSearchParams(location.search);
+  const authErr = qs.get("auth_err") || "";
+  if (authErr) {
+    history.replaceState(null, "", location.pathname + location.hash);
+  }
+  const [me, st, cats] = await Promise.all([
+    api("/auth/me").catch(() => null),
     api("/auth/api/stats").catch(() => null),
     api("/auth/api/radar/categories").catch(() => ({ items: [] })),
-    api("/auth/api/radar/favorites").catch(() => ({ shops: [], products: [] })),
   ]);
+  if (me) {
+    state.user = {
+      auth: !!me.auth,
+      uid: me.uid || null,
+      name: me.name || "",
+      avatar: me.avatar || "",
+      is_admin: !!me.is_admin,
+      vkid_ready: me.vkid_ready !== false,
+    };
+  }
+  renderSidebarUser();
+  if (state.user.auth) {
+    const fav = await api("/auth/api/radar/favorites").catch(() => ({ shops: [], products: [] }));
+    if (fav && fav.ok) state.favs = { shops: fav.shops || [], products: fav.products || [] };
+  }
+  if (authErr) {
+    const msg = authErr === "no_vkid"
+      ? "VK ID App ID ещё не задан. Зайдите в Админку (/admin/) и укажите client_id приложения VK ID."
+      : `Ошибка входа через VK ID: ${authErr}`;
+    const bar = document.createElement("div");
+    bar.className = "notice-bar";
+    bar.style.margin = "14px 24px 0";
+    bar.innerHTML = `<span class="ico">!</span><span style="flex:1">${esc(msg)}</span>`;
+    $("view").parentNode.insertBefore(bar, $("view"));
+  }
   if (st && st.stats) {
     $("sideStat").innerHTML = `База: <b>${num(st.stats.total)}</b> шопсов<br>Групп: <b>${num(st.stats.groups)}</b> · За 24ч: <b>${num(st.stats.shops_24h)}</b>`;
   }
@@ -1445,7 +1633,6 @@ window.addEventListener("hashchange", route);
     state.categories = cats.items;
     $("fCategory").innerHTML = `<option value="">Любая категория</option>` + cats.items.map((c) => `<option value="${esc(c.name)}">${esc(c.name)} (${num(c.count)})</option>`).join("");
   }
-  if (fav && fav.ok) state.favs = { shops: fav.shops || [], products: fav.products || [] };
   route();
 })();
 </script>

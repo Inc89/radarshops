@@ -95,6 +95,26 @@ body:not(.locked) #login-screen,body.locked .top .nav-in{display:none!important}
 </div></div>
 <div class="wrap">
   <section class="card">
+    <h2>Авторизация VK ID и Администраторы</h2>
+    <div style="color:var(--muted);font-size:13px;margin-bottom:10px">
+      Redirect URI для кабинета <a href="https://id.vk.ru/about/business" target="_blank" rel="noopener">id.vk.ru</a>:
+      <code id="vk-callback-url" style="user-select:all">https://radarshops-live.vercel.app/auth/vkid/callback</code>
+    </div>
+    <div class="row">
+      <input id="vk-client-id" placeholder="VK ID App ID (client_id из id.vk.ru)">
+      <button class="btn" onclick="saveVkClientId()">Сохранить App ID</button>
+    </div>
+    <div class="row">
+      <input id="new-admin-uid" placeholder="VK ID пользователя для прав администратора (только цифры, напр. 852186094)">
+      <button class="btn pos" onclick="addAdminUid()">Назначить админом</button>
+    </div>
+    <div id="vk-admins-chips" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px"></div>
+    <div id="vk-msg" class="msg" style="margin:0 0 10px"></div>
+    <div style="font-size:13px;font-weight:600;margin-bottom:6px">Авторизованные пользователи (<span id="vk-users-cnt">0</span>)</div>
+    <div class="list" id="vk-users-list">Загрузка...</div>
+  </section>
+
+  <section class="card">
     <h2>Состояние базы</h2>
     <div class="kpis">
       <div class="kpi"><b id="k-shops">—</b><span>Шопсов в базе</span></div>
@@ -314,12 +334,78 @@ function copyDocs() {
   navigator.clipboard.writeText(document.getElementById('api-docs').textContent);
   document.getElementById('status-msg').textContent = 'Документация скопирована в буфер обмена';
 }
+function vkMsg(t) { document.getElementById('vk-msg').textContent = t || ''; }
+async function loadVkAuth() {
+  const res = await keysApi('/api/admin/keys?action=vkid');
+  if (!res) return;
+  document.getElementById('vk-callback-url').textContent = res.callback_url || (location.origin + '/auth/vkid/callback');
+  const inp = document.getElementById('vk-client-id');
+  inp.value = res.db_client_id || res.client_id || '';
+  if (res.has_env_client_id) inp.placeholder = 'Задано через переменную VK_ID_CLIENT_ID в Vercel';
+
+  const envSet = new Set(res.env_admin_uids || []);
+  const chips = (res.admin_uids || []).map(uid => {
+    const isEnv = envSet.has(String(uid));
+    return `<span class="item" style="margin:0;padding:6px 10px;gap:8px">
+      <strong>VK ID ${esc(uid)}</strong>
+      ${isEnv ? '<span style="color:var(--muted);font-size:12px">(Vercel env)</span>' : `<button class="btn neg" style="height:24px;padding:0 8px" onclick="removeAdminUid('${esc(uid)}')">×</button>`}
+    </span>`;
+  });
+  document.getElementById('vk-admins-chips').innerHTML = chips.length
+    ? chips.join('')
+    : '<span style="color:var(--muted);font-size:13px">Администраторы по VK ID пока не назначены</span>';
+
+  const users = res.users || [];
+  document.getElementById('vk-users-cnt').textContent = users.length;
+  const uList = document.getElementById('vk-users-list');
+  if (!users.length) {
+    uList.innerHTML = '<div style="color:var(--muted)">Пока никто не входил через VK ID</div>';
+    return;
+  }
+  uList.innerHTML = users.map(u => `
+    <div class="item" style="gap:10px;flex-wrap:wrap">
+      <div style="display:flex;align-items:center;gap:10px;min-width:0">
+        ${u.avatar ? `<img src="${esc(u.avatar)}" width="34" height="34" style="border-radius:999px;object-fit:cover">` : ''}
+        <div>
+          <strong>${esc(u.name || ('VK #' + u.uid))}</strong>
+          <span style="margin-left:6px;font-size:12px;color:var(--muted)">VK ID: <code>${esc(u.uid)}</code></span><br>
+          <span style="color:var(--muted);font-size:12px">вход: ${esc(fmtDate(u.last_seen))} · роль: <b>${u.is_admin ? 'Администратор' : 'Пользователь'}</b></span>
+        </div>
+      </div>
+      ${u.is_env_admin
+        ? '<span style="color:var(--muted);font-size:12px">Админ (env)</span>'
+        : (u.is_admin
+            ? `<button class="btn neg" onclick="removeAdminUid('${esc(u.uid)}')">Снять права</button>`
+            : `<button class="btn pos" style="height:30px;padding:0 12px;font-size:13px" onclick="addAdminUid('${esc(u.uid)}')">Назначить админом</button>`)}
+    </div>
+  `).join('');
+}
+async function saveVkClientId() {
+  const client_id = document.getElementById('vk-client-id').value.trim();
+  const res = await keysApi('/api/admin/keys?action=vkid', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ client_id }) });
+  if (res) { vkMsg('VK ID App ID сохранён'); loadVkAuth(); }
+}
+async function addAdminUid(uidArg) {
+  const uid = String(uidArg || document.getElementById('new-admin-uid').value || '').replace(/\D/g, '');
+  if (!uid) { vkMsg('Введите числовой VK ID пользователя'); return; }
+  const res = await keysApi('/api/admin/keys?action=vkid', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ add_admin_uid: uid }) });
+  if (res) {
+    if (!uidArg) document.getElementById('new-admin-uid').value = '';
+    vkMsg(`VK ID ${uid} назначен администратором`);
+    loadVkAuth();
+  }
+}
+async function removeAdminUid(uid) {
+  const res = await keysApi('/api/admin/keys?action=vkid', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ remove_admin_uid: String(uid) }) });
+  if (res) { vkMsg(`Права администратора для VK ID ${uid} сняты`); loadVkAuth(); }
+}
 // Сначала проверяем вход; данные админки грузим только после него.
 async function start() {
   const ok = await keysApi('/api/admin/keys');
   if (!ok) return;
   load();
   loadKeys();
+  loadVkAuth();
 }
 migrateToken().then(start);
 </script>
