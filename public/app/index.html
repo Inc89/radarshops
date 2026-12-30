@@ -632,7 +632,9 @@ async function renderShops() {
         <option value="stock" ${f.sort === "stock" ? "selected" : ""}>По остатку на складе</option>
       </select>
       <button class="btn sec" id="openFilterBtn">${ICO.sliders} Фильтры</button>
+      <button class="btn sec" id="adbSyncCatalogBtn" title="Подгрузить свежие остатки из каталога VK AdBlogger">⟳ Остатки AdBlogger</button>
     </div>
+    <div id="adbSyncNote" style="display:none;font-size:12px;color:#fbbf24;margin:-4px 0 10px"></div>
     <div class="tabs-row" id="dayTabs">
       ${f.sku ? `<button class="tab-btn on" id="clearSkuBtn" title="Сбросить фильтр по товару">Товар: ${esc(f.sku)} ✕</button>` : ""}
       ${f.source ? `<button class="tab-btn on" id="clearSrcBtn" title="Сбросить фильтр источника">Источник: ${f.source === "vk_shop" ? "VK Shops" : "Ozon"} ✕</button>` : ""}
@@ -656,6 +658,7 @@ async function renderShops() {
   };
   $("sortShops").onchange = (e) => { f.sort = e.target.value; loadShops(false); };
   $("openFilterBtn").onclick = openFilterModal;
+  $("adbSyncCatalogBtn").onclick = () => triggerAdbCatalogSync(() => loadShops(false));
   if ($("clearSkuBtn")) $("clearSkuBtn").onclick = () => { f.sku = ""; location.hash = "#/shops"; };
   if ($("clearSrcBtn")) $("clearSrcBtn").onclick = () => { f.source = ""; renderShops(); };
   if ($("clearCatBtn")) $("clearCatBtn").onclick = () => { f.category = ""; renderShops(); };
@@ -688,7 +691,9 @@ async function renderProducts() {
         <option value="price" ${f.sort === "price" ? "selected" : ""}>По цене</option>
       </select>
       <label class="btn sec sm" style="cursor:pointer"><input type="checkbox" id="pOnlyStock" ${f.only_stock ? "checked" : ""}> Только с остатком</label>
+      <button class="btn sec" id="adbSyncCatalogBtn" title="Подгрузить свежие остатки из каталога VK AdBlogger">⟳ Остатки AdBlogger</button>
     </div>
+    <div id="adbSyncNote" style="display:none;font-size:12px;color:#fbbf24;margin:-4px 0 10px"></div>
     <div class="tabs-row" id="pDays">
       ${[[0, "Все"], [1, "1д"], [7, "7д"], [14, "14д"], [30, "30д"]].map(([v, l]) =>
         `<button class="tab-btn ${f.day === v ? "on" : ""}" data-d="${v}">${l}</button>`).join("")}
@@ -745,6 +750,7 @@ async function renderProducts() {
   $("qProd").oninput = (e) => { clearTimeout(t); t = setTimeout(() => { f.q = e.target.value.trim(); loadP(false); }, 300); };
   $("sortProd").onchange = (e) => { f.sort = e.target.value; loadP(false); };
   $("pOnlyStock").onchange = (e) => { f.only_stock = e.target.checked; loadP(false); };
+  $("adbSyncCatalogBtn").onclick = () => triggerAdbCatalogSync(() => loadP(false));
   $("pDays").querySelectorAll("[data-d]").forEach((b) => (b.onclick = () => {
     f.day = Number(b.dataset.d);
     $("pDays").querySelectorAll("[data-d]").forEach((x) => x.classList.toggle("on", x === b));
@@ -899,6 +905,26 @@ function applyAdbStockToDom(sku, info) {
   }
 }
 
+let adbSyncCallback = null;
+function setAdbNote(txt) {
+  const el = $("adbSyncNote");
+  if (!el) return;
+  el.textContent = txt || "";
+  el.style.display = txt ? "block" : "none";
+}
+
+function triggerAdbCatalogSync(onDone) {
+  const b = $("adbSyncCatalogBtn");
+  if (!myExtVer) {
+    setAdbNote("Расширение «Шопс Завод» не отвечает — обновите его до v2.3.7+ в chrome://extensions и обновите вкладку.");
+    return;
+  }
+  if (b) { b.disabled = true; b.textContent = "Обновляю AdBlogger…"; }
+  setAdbNote("Загружаю свежие остатки товаров из VK AdBlogger…");
+  adbSyncCallback = onDone || null;
+  window.postMessage({ source: "sr-adb-catalog-sync-req" }, "*");
+}
+
 function requestAdbStocks(skus) {
   const list = [...new Set((skus || []).map((x) => String(x || "").trim()).filter((x) => /^\d{4,}$/.test(x)))];
   const fresh = [];
@@ -911,8 +937,9 @@ function requestAdbStocks(skus) {
       fresh.push(s);
     }
   }
-  if (!fresh.length) return;
-  window.postMessage({ source: "sr-adb-stock-req", skus: fresh }, "*");
+  for (let i = 0; i < fresh.length; i += 8) {
+    window.postMessage({ source: "sr-adb-stock-req", skus: fresh.slice(i, i + 8) }, "*");
+  }
 }
 
 window.addEventListener("message", (ev) => {
@@ -921,17 +948,44 @@ window.addEventListener("message", (ev) => {
   if (d.source === "sr-ext-ready") {
     myExtVer = d.version || "1.4+";
     if (adbStockPending.size) {
-      window.postMessage({ source: "sr-adb-stock-req", skus: [...adbStockPending] }, "*");
+      const pend = [...adbStockPending];
+      for (let i = 0; i < pend.length; i += 8) {
+        window.postMessage({ source: "sr-adb-stock-req", skus: pend.slice(i, i + 8) }, "*");
+      }
     }
   }
   const stockMap = d.source === "sr-adb-stock-res" ? (d.stocks || d.items) : null;
   if (stockMap && typeof stockMap === "object") {
+    if (d.adbloggerAuth) {
+      setAdbNote("Войдите в кабинет adblogger.vk.ru в этом браузере, чтобы расширение подгружало живые остатки.");
+    }
     for (const [sku, info] of Object.entries(stockMap)) {
       const cleanSku = String(sku);
       adbStockPending.delete(cleanSku);
       if (!info) continue;
       adbStockLocalCache.set(cleanSku, info);
       applyAdbStockToDom(cleanSku, info);
+    }
+  }
+  if (d.source === "sr-adb-catalog-sync-res") {
+    const b = $("adbSyncCatalogBtn");
+    if (b) { b.disabled = false; b.textContent = "⟳ Остатки AdBlogger"; }
+    if (d.stocks && typeof d.stocks === "object") {
+      for (const [sku, info] of Object.entries(d.stocks)) {
+        if (!info) continue;
+        adbStockLocalCache.set(String(sku), info);
+        applyAdbStockToDom(String(sku), info);
+      }
+    }
+    if (d.adbloggerAuth) {
+      setAdbNote("Войдите в adblogger.vk.ru в этом браузере, чтобы загрузить актуальные остатки.");
+    } else if (d.ok) {
+      setAdbNote(`AdBlogger: получено ${num(d.count || 0)} товаров, обновлено в базе ${num(d.updated || 0)} SKU.`);
+      const cb = adbSyncCallback;
+      adbSyncCallback = null;
+      if (typeof cb === "function") cb();
+    } else {
+      setAdbNote(`Ошибка синхронизации AdBlogger: ${d.error || "попробуйте позже"}`);
     }
   }
   if (d.source === "sr-site-sync-done") {
