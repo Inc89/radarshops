@@ -19,7 +19,7 @@
   --neg:#f43f5e;--neg-soft:rgba(244,63,94,.15);--shadow:0 10px 30px rgba(0,0,0,.35);
 }
 *{box-sizing:border-box}
-html,body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 "Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 "Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:clip}
 a{color:#fbbf24;text-decoration:none} a:hover{text-decoration:underline}
 button,input,select{font:inherit;color:inherit}
 .num{font-variant-numeric:tabular-nums}
@@ -85,7 +85,7 @@ button,input,select{font:inherit;color:inherit}
 /* Cards Grid: 2-column horizontal cards like SEOGANT */
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .grid.prod-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
-.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:row;gap:14px;transition:.15s;position:relative;align-items:stretch}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;flex-direction:row;gap:14px;transition:.15s;position:relative;align-items:stretch;min-width:0;max-width:100%;overflow:hidden}
 .card:hover{border-color:rgba(245,183,0,.38);background:var(--card2)}
 .card-img{position:relative;width:112px;min-height:146px;flex:none;border-radius:10px;background:#090d19;overflow:hidden;cursor:pointer}
 .card-img img{width:100%;height:100%;object-fit:cover;display:block}
@@ -105,7 +105,7 @@ button,input,select{font:inherit;color:inherit}
 .stock-no{background:rgba(148,163,184,.14);color:#94a3b8}
 .stock-zero{background:var(--neg-soft);color:#fda4af}
 .growth-pill{color:#fbbf24;font-weight:700}
-.card-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;color:var(--muted);margin-top:auto;padding-top:4px}
+.card-foot{display:flex;align-items:center;justify-content:space-between;gap:6px 8px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-top:auto;padding-top:4px}
 .auth-chip{background:rgba(255,255,255,.07);color:#cbd5e1;border:0;border-radius:999px;padding:2px 8px;font-size:11px;font-weight:600;cursor:pointer}
 .auth-chip:hover{background:rgba(245,183,0,.2);color:#fbbf24}
 
@@ -203,17 +203,37 @@ button,input,select{font:inherit;color:inherit}
 .tbl td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
 .tbl tr:last-child td{border-bottom:0}
 
-@media(max-width:1160px){.today-grid,.detail-grid,.grid.prod-grid{grid-template-columns:1fr 1fr}}
-@media(max-width:960px){.grid,.grid.prod-grid{grid-template-columns:1fr}}
+@media(max-width:1160px){.today-grid,.detail-grid,.grid.prod-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:960px){.grid,.grid.prod-grid{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:860px){
-  .layout{grid-template-columns:1fr}
+  .layout{grid-template-columns:minmax(0,1fr)}
   .sidebar{position:fixed;left:-260px;top:0;bottom:0;width:250px;transition:.2s}
   .sidebar.open{left:0}
   .mob-menu{display:inline-flex}
   .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .advice-grid,.today-grid,.detail-grid{grid-template-columns:1fr}
+  .advice-grid,.today-grid,.detail-grid{grid-template-columns:minmax(0,1fr)}
 }
-@media(max-width:520px){.content{padding:14px}.card-img{width:92px;min-height:124px}}
+@media(max-width:560px){
+  .topbar{padding:10px 12px;gap:8px}
+  .topbar h1{font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .content{padding:12px 10px 36px}
+  .toolbar{gap:8px}
+  .search-wrap{flex:1 1 100%;min-width:0}
+  .toolbar select,.toolbar .btn{flex:1 1 auto;min-width:0;max-width:100%;height:36px;font-size:12.5px;padding:0 10px}
+  .grid{gap:10px}
+  .card{padding:10px;gap:10px;border-radius:12px}
+  .card-img{width:84px;min-height:112px;border-radius:8px}
+  .card-body{gap:4px}
+  .card-title{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:13.5px;line-height:1.3}
+  .card-grp{font-size:11.5px}
+  .card-metrics{gap:6px;font-size:12px}
+  .price-tag{font-size:13.5px}
+  .card-foot{font-size:11.5px;gap:4px 6px}
+  .stat-boxes{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .stat-box{padding:8px 10px}
+  .stat-box b{font-size:15px}
+  .f-row{grid-template-columns:minmax(0,1fr)}
+}
 </style>
 </head>
 <body>
