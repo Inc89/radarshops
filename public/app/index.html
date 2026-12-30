@@ -490,7 +490,7 @@ async function loadShops(append = false) {
   if (!append) { state.shopsOffset = 0; state.shopsList = []; }
   const f = state.shopsFilter;
   const p = new URLSearchParams();
-  p.set("per_page", "24");
+  p.set("per_page", "40");
   p.set("offset", String(state.shopsOffset));
   p.set("sort", f.sort || "growth_hour");
   p.set("order", f.order || "desc");
@@ -561,7 +561,7 @@ async function renderShops() {
       <span style="margin-left:auto;font-size:12.5px;color:var(--muted)" id="shopsCount">Загрузка…</span>
     </div>
     <div class="grid" id="shopsGrid"></div>
-    <div style="text-align:center;margin-top:20px"><button class="btn sec" id="moreShopsBtn" hidden>Показать ещё 24</button></div>`;
+    <div style="text-align:center;margin-top:20px"><button class="btn sec" id="moreShopsBtn" hidden>Еще</button></div>`;
 
   let qTimer = null;
   $("qShops").oninput = (e) => {
@@ -609,7 +609,7 @@ async function renderProducts() {
       <span style="margin-left:auto;font-size:12.5px;color:var(--muted)" id="prodCount">Загрузка…</span>
     </div>
     <div class="grid prod-grid" id="prodGrid"></div>
-    <div style="text-align:center;margin-top:20px"><button class="btn sec" id="moreProdBtn" hidden>Показать ещё 40</button></div>`;
+    <div style="text-align:center;margin-top:20px"><button class="btn sec" id="moreProdBtn" hidden>Еще</button></div>`;
 
   let prodOffset = 0, prodTotal = 0;
   const prodCardHtml = (x) => {
@@ -639,7 +639,7 @@ async function renderProducts() {
 
   const loadP = async (append = false) => {
     if (!append) prodOffset = 0;
-    const p = new URLSearchParams({ q: f.q, sort: f.sort, day: String(f.day), only_stock: f.only_stock ? "1" : "0", limit: "40", offset: String(prodOffset) });
+    const p = new URLSearchParams({ q: f.q, sort: f.sort, day: String(f.day), only_stock: f.only_stock ? "1" : "0", limit: "42", offset: String(prodOffset) });
     const d = await api("/auth/api/radar/products?" + p.toString());
     const items = d.items || [];
     prodTotal = d.total || 0;
