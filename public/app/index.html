@@ -60,7 +60,7 @@ button,input,select{font:inherit;color:inherit}
 .inp:focus{border-color:rgba(245,183,0,.6)}
 
 /* Panels & KPIs */
-.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow)}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);min-width:0;max-width:100%}
 .kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:18px}
 .kpi-card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:4px;cursor:pointer;transition:.15s}
 .kpi-card:hover{border-color:rgba(245,183,0,.4);transform:translateY(-1px)}
@@ -151,6 +151,7 @@ button,input,select{font:inherit;color:inherit}
 
 /* Shop Detail */
 .detail-grid{display:grid;grid-template-columns:360px minmax(0,1fr);gap:18px;align-items:start}
+.detail-grid > *{min-width:0}
 .carousel{position:relative;border-radius:14px;overflow:hidden;background:#090d19;border:1px solid var(--line);aspect-ratio:3/4}
 .carousel img{width:100%;height:100%;object-fit:cover;display:block}
 .car-nav{position:absolute;bottom:10px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:8px;background:rgba(11,16,32,.85);padding:4px 10px;border-radius:999px;font-size:12px}
@@ -560,7 +561,7 @@ async function renderToday() {
       </div>
       <div class="grid">${(d.feed || []).slice(0, 12).map((s, i) => shopCardHtml(s, i)).join("")}</div>`;
     if ($("toggleNichesBtn")) $("toggleNichesBtn").onclick = () => { showAllNiches = !showAllNiches; paintToday(); };
-    requestAdbStocks((d.feed || []).slice(0, 12).filter((s) => (s.sku || s.akey) && (s.stock === null || s.stock === undefined)).map((s) => s.sku || s.akey));
+    requestAdbStocks((d.feed || []).slice(0, 12).filter(needsStockFetch).map((s) => s.sku || s.akey));
   };
   paintToday();
 }
@@ -613,7 +614,7 @@ function paintShopsGrid() {
     : `<div class="panel" style="grid-column:1/-1;padding:28px;text-align:center;color:var(--muted)">По выбранным фильтрам ничего не найдено</div>`;
   const more = $("moreShopsBtn");
   if (more) more.hidden = state.shopsList.length >= state.shopsTotal;
-  requestAdbStocks(state.shopsList.filter((s) => (s.sku || s.akey) && (s.stock === null || s.stock === undefined)).map((s) => s.sku || s.akey));
+  requestAdbStocks(state.shopsList.filter(needsStockFetch).map((s) => s.sku || s.akey));
 }
 
 async function renderShops() {
@@ -736,7 +737,7 @@ async function renderProducts() {
     prodOffset += items.length;
     $("prodCount").textContent = `Показано ${num(prodOffset)} из ${num(prodTotal)} товаров`;
     $("moreProdBtn").hidden = prodOffset >= prodTotal;
-    requestAdbStocks(items.filter((x) => x.sku && (x.stock === null || x.stock === undefined)).map((x) => x.sku));
+    requestAdbStocks(items.filter(needsStockFetch).map((x) => x.sku));
   };
 
   $("moreProdBtn").onclick = () => loadP(true);
@@ -800,7 +801,7 @@ async function renderShopDetail(shopUrl) {
         </div>
       </div>
 
-      <div style="display:flex;flex-direction:column;gap:14px">
+      <div style="display:flex;flex-direction:column;gap:14px;min-width:0">
         <div class="panel" style="padding:18px">
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
             ${s.hot ? `<span class="stock-pill" style="background:var(--hot-soft);color:#fb923c">🔥 Горячий</span>` : ""}
@@ -811,7 +812,7 @@ async function renderShopDetail(shopUrl) {
             <a class="btn sm" href="${esc(s.post_url)}" target="_blank" rel="noopener">Пост ВК ↗</a>
             ${s.ozon_url ? `<a class="btn sec sm" href="${esc(s.ozon_url)}" target="_blank" rel="noopener">Ozon ↗</a>` : ""}
           </div>
-          <h2 style="margin:0 0 8px;font-size:19px">${esc(s.title || s.head)}</h2>
+          <h2 style="margin:0 0 8px;font-size:19px;overflow-wrap:anywhere;word-break:break-word">${esc(s.title || s.head)}</h2>
           <div class="stat-boxes">
             <div class="stat-box"><b class="num">${num(s.views)}</b><span>Просмотры</span></div>
             <div class="stat-box"><b class="num" style="color:#4ade80">+${num(s.sn)}/ч</b><span>Растёт в час</span></div>
@@ -820,12 +821,12 @@ async function renderShopDetail(shopUrl) {
             <div class="stat-box"><b>${stockBadge(s.stock, s.sku || "")}</b><span>Остаток на складе</span></div>
             <div class="stat-box"><b>${esc(s.reaction)} (${s.err}%)</b><span>Реакция аудитории</span></div>
           </div>
-          <div style="background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:12px;margin-top:8px">
+          <div style="background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:12px;margin-top:8px;min-width:0;overflow:hidden">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
               <b style="font-size:12.5px;color:var(--muted)">Текст шопса</b>
               <button class="btn sec sm" id="copyTxtBtn">Копировать</button>
             </div>
-            <div style="white-space:pre-wrap;font-size:13px;line-height:1.5;color:#dbe2ef">${esc(s.full_text || s.head || "")}</div>
+            <div style="white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;font-size:13px;line-height:1.5;color:#dbe2ef">${esc(s.full_text || s.head || "")}</div>
           </div>
         </div>
 
@@ -871,7 +872,9 @@ let myExtVer = null;
 let mySyncNote = "";
 let myAutoSyncedAt = 0;
 const adbStockRequested = new Set();
+const adbStockPending = new Set();
 const adbStockLocalCache = new Map();
+const needsStockFetch = (x) => (x.sku || x.akey) && (x.stock === null || x.stock === undefined || Number(x.stock) === 700);
 
 function applyAdbStockToDom(sku, info) {
   const safeSku = typeof CSS !== "undefined" && CSS.escape ? CSS.escape(sku) : sku.replace(/"/g, "");
@@ -904,6 +907,7 @@ function requestAdbStocks(skus) {
     if (cached) applyAdbStockToDom(s, cached);
     if (!adbStockRequested.has(s)) {
       adbStockRequested.add(s);
+      adbStockPending.add(s);
       fresh.push(s);
     }
   }
@@ -916,12 +920,18 @@ window.addEventListener("message", (ev) => {
   if (!d || typeof d !== "object") return;
   if (d.source === "sr-ext-ready") {
     myExtVer = d.version || "1.4+";
+    if (adbStockPending.size) {
+      window.postMessage({ source: "sr-adb-stock-req", skus: [...adbStockPending] }, "*");
+    }
   }
-  if (d.source === "sr-adb-stock-res" && d.items && typeof d.items === "object") {
-    for (const [sku, info] of Object.entries(d.items)) {
+  const stockMap = d.source === "sr-adb-stock-res" ? (d.stocks || d.items) : null;
+  if (stockMap && typeof stockMap === "object") {
+    for (const [sku, info] of Object.entries(stockMap)) {
+      const cleanSku = String(sku);
+      adbStockPending.delete(cleanSku);
       if (!info) continue;
-      adbStockLocalCache.set(String(sku), info);
-      applyAdbStockToDom(String(sku), info);
+      adbStockLocalCache.set(cleanSku, info);
+      applyAdbStockToDom(cleanSku, info);
     }
   }
   if (d.source === "sr-site-sync-done") {
@@ -1234,7 +1244,7 @@ async function renderFavorites() {
   $("view").innerHTML = items.length
     ? `<div class="grid">${items.map((s, i) => shopCardHtml(s, i)).join("")}</div>`
     : `<div class="panel" style="padding:28px;text-align:center;color:var(--muted)">В избранном пока пусто. Нажимайте ♡ на карточках шопсов, чтобы сохранять удачные связки.</div>`;
-  requestAdbStocks(items.filter((s) => (s.sku || s.akey) && (s.stock === null || s.stock === undefined)).map((s) => s.sku || s.akey));
+  requestAdbStocks(items.filter(needsStockFetch).map((s) => s.sku || s.akey));
 }
 
 function renderProfile() {
