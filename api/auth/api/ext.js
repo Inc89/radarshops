@@ -196,6 +196,8 @@ module.exports = async (req, res) => {
         ver: body.ver ? String(body.ver) : '',
         last_sync: nowSec,
         items,
+        pads: Array.isArray(body.pads) ? body.pads : [],
+        finance: body.finance && typeof body.finance === 'object' ? body.finance : null,
         days,
       };
 
@@ -225,6 +227,8 @@ module.exports = async (req, res) => {
         last: val.last_sync || 0,
       },
       items: Array.isArray(val.items) ? val.items : [],
+      pads: Array.isArray(val.pads) ? val.pads : [],
+      finance: val.finance || null,
       days: Array.isArray(val.days) ? val.days : [],
     });
   } catch (e) {
