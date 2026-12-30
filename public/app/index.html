@@ -105,19 +105,38 @@ button,input,select{font:inherit;color:inherit}
 .auth-chip{background:rgba(255,255,255,.07);color:#cbd5e1;border:0;border-radius:999px;padding:2px 8px;font-size:11px;font-weight:600;cursor:pointer}
 .auth-chip:hover{background:rgba(245,183,0,.2);color:#fbbf24}
 
-/* Today Niches & Charts */
-.today-grid{display:grid;grid-template-columns:1.3fr 1fr;gap:14px;margin-bottom:18px}
-.niche-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:14px}
-.niche-item{background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:9px 11px;display:flex;align-items:center;gap:8px;cursor:pointer;transition:.15s}
-.niche-item:hover{border-color:var(--acc)}
-.niche-item b{font-size:13px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.niche-item .cnt{font-weight:700;color:#fff}
-.niche-item .pct{font-size:11.5px;font-weight:600}
-.bars{display:flex;align-items:flex-end;gap:4px;height:150px;padding:14px 16px 8px}
-.bar-col{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;height:100%;justify-content:flex-end}
-.bar-fill{width:100%;min-height:3px;border-radius:4px 4px 0 0;background:var(--grad);transition:.2s}
-.bar-col:hover .bar-fill{filter:brightness(1.2)}
+/* Today Niches & Charts (SEOGANT layout) */
+.sec-hd{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:12px}
+.sec-hd h2{margin:0;font-size:18px;font-weight:700;color:#fff}
+.sec-hd p{margin:3px 0 0;font-size:12.5px;color:var(--muted)}
+.niche-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:20px}
+.niche-card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:15px 18px;cursor:pointer;transition:.15s;display:flex;flex-direction:column;gap:6px}
+.niche-card:hover{border-color:var(--acc);background:var(--card2)}
+.niche-card .nm{font-size:14px;font-weight:600;color:#e2e8f0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.niche-card .row{display:flex;align-items:baseline;gap:10px}
+.niche-card .cnt{font-size:24px;font-weight:800;color:#fff;letter-spacing:-.4px}
+.niche-card .pct{font-size:13px;font-weight:700}
+.pct.up{color:var(--pos)} .pct.dn{color:#fb923c}
+
+.dyn-box{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px 20px;margin-bottom:20px}
+.dyn-hd{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+.dyn-hd b{font-size:17px;color:#fff}
+.legend{display:flex;align-items:center;gap:14px;font-size:12.5px;color:#cbd5e1}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:10px;height:10px;border-radius:2px;display:inline-block}
+.dyn-bars{display:grid;grid-template-columns:repeat(30,minmax(0,1fr));gap:6px;align-items:end;height:156px;padding-top:22px}
+.dyn-col{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:5px;min-width:0}
+.dyn-val{font-size:10px;color:#94a3b8;white-space:nowrap;line-height:1;letter-spacing:-.2px}
+.dyn-stack{width:100%;border-radius:4px 4px 2px 2px;overflow:hidden;display:flex;flex-direction:column;min-height:4px;background:#f59e0b;transition:.2s}
+.dyn-col:hover .dyn-stack{filter:brightness(1.15)}
+.dyn-clip{background:#ffffff;width:100%;flex:none}
+.dyn-post{background:#f59e0b;width:100%;flex:1}
+.dyn-dates{display:grid;grid-template-columns:repeat(30,minmax(0,1fr));gap:6px;margin-top:8px;font-size:11px;color:#64748b;text-align:center}
+.dyn-dates .today{color:#38bdf8;font-weight:700}
+.dyn-ft{margin-top:12px;font-size:12.5px;color:var(--muted)}
 .advice-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:18px}
+@media(max-width:1020px){.niche-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.dyn-bars,.dyn-dates{gap:3px}.dyn-val{font-size:8.5px}}
+@media(max-width:640px){.niche-grid{grid-template-columns:1fr}}
 .advice-card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
 .advice-tag{font-size:10.5px;font-weight:700;letter-spacing:.5px;color:#fbbf24;text-transform:uppercase;margin-bottom:6px}
 .advice-card h4{margin:0 0 6px;font-size:14px;color:#fff}
@@ -407,78 +426,112 @@ window.toggleFav = async (kind, key, btn) => {
 };
 
 // ---------- Screens ----------
+let showAllNiches = false;
 async function renderToday() {
   $("pageTitle").textContent = "Сегодня";
   $("view").innerHTML = `<div class="panel" style="padding:24px;color:var(--muted)">Загружаю сводку рынка…</div>`;
   const d = await api("/auth/api/radar/today");
   if (!d.ok) { $("view").innerHTML = `<div class="panel" style="padding:24px">Ошибка загрузки</div>`; return; }
   const t = d.tiles || {};
-  const maxDay = Math.max(1, ...(d.days || []).map((x) => x.total || 0));
-  $("view").innerHTML = `
-    <div class="kpis">
-      <div class="kpi-card" onclick="location.hash='#/shops?day=1'">
-        <div class="v num">${num(t.new_24h)}</div>
-        <div class="l">новых шопсов за 24 часа</div>
-        <div class="d ${t.delta_24h_pct >= 0 ? "up" : "dn"}">${t.delta_24h_pct >= 0 ? "+" : ""}${t.delta_24h_pct}% к прошлым 24ч</div>
-      </div>
-      <div class="kpi-card" onclick="location.hash='#/shops?show=hot'">
-        <div class="v num" style="color:#fb923c">${num(t.hot_now)}</div>
-        <div class="l">взлетают сейчас</div>
-        <div class="d up">Открыть горячие →</div>
-      </div>
-      <div class="kpi-card" onclick="location.hash='#/shops'">
-        <div class="v num">${num(t.channels_24h)}</div>
-        <div class="l">каналов публикуют</div>
-        <div class="d" style="color:var(--muted)">активные авторы за 24ч</div>
-      </div>
-      <div class="kpi-card" onclick="location.hash='#/shops?sort=growth_hour'">
-        <div class="v num" style="color:#4ade80">+${num(t.record_growth_hour)}</div>
-        <div class="l">просмотров/час — рекорд</div>
-        <div class="d up">Топ по разгону →</div>
-      </div>
-    </div>
+  const days = d.days || [];
+  const niches = d.niches || [];
+  const maxDay = Math.max(1, ...days.map((x) => x.total || 0));
+  const fmtBarVal = (n) => n >= 1000 ? (n / 1000).toFixed(1).replace(".0", "").replace(".", ",") + "к" : (n > 0 ? String(n) : "");
 
-    <div class="today-grid">
-      <section class="panel">
-        <div style="padding:14px 16px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center">
-          <b>Ниши дня (за 24 часа)</b><span style="font-size:12px;color:var(--muted)">Клик — фильтр по категории</span>
+  const paintToday = () => {
+    const visibleNiches = showAllNiches ? niches : niches.slice(0, 6);
+    $("view").innerHTML = `
+      <div class="kpis">
+        <div class="kpi-card" onclick="location.hash='#/shops?day=1'">
+          <div class="v num">${num(t.new_24h)}</div>
+          <div class="l">новых шопсов за 24 часа</div>
+          <div class="d ${t.delta_24h_pct >= 0 ? "up" : "dn"}">${t.delta_24h_pct >= 0 ? "+" : ""}${t.delta_24h_pct}% к прошлым 24ч</div>
         </div>
-        <div class="niche-list">
-          ${(d.niches || []).slice(0, 12).map((n) => `
-            <div class="niche-item" onclick="openNiche('${esc(n.name)}')">
-              <b>${esc(n.name)}</b>
+        <div class="kpi-card" onclick="location.hash='#/shops?show=hot'">
+          <div class="v num" style="color:#fb923c">${num(t.hot_now)}</div>
+          <div class="l">взлетают сейчас</div>
+          <div class="d up">Открыть горячие →</div>
+        </div>
+        <div class="kpi-card" onclick="location.hash='#/shops'">
+          <div class="v num">${num(t.channels_24h)}</div>
+          <div class="l">каналов публикуют</div>
+          <div class="d" style="color:var(--muted)">активные авторы за 24ч</div>
+        </div>
+        <div class="kpi-card" onclick="location.hash='#/shops?sort=growth_hour'">
+          <div class="v num" style="color:#4ade80">+${num(t.record_growth_hour)}</div>
+          <div class="l">просмотров/час — рекорд</div>
+          <div class="d up">Топ по разгону →</div>
+        </div>
+      </div>
+
+      <div class="sec-hd">
+        <div>
+          <h2>Ниши дня</h2>
+          <p>Новых шопсов за 24 часа и изменение к прошлым 24 часам</p>
+        </div>
+        ${niches.length > 6 ? `<button type="button" id="toggleNichesBtn" style="background:none;border:0;color:#fbbf24;font-weight:700;cursor:pointer;font-size:13.5px">${showAllNiches ? "Свернуть ↑" : `Все ${niches.length} ›`}</button>` : ""}
+      </div>
+      <div class="niche-grid">
+        ${visibleNiches.map((n) => `
+          <div class="niche-card" onclick="openNiche('${esc(n.name)}')">
+            <div class="nm">${esc(n.name)}</div>
+            <div class="row">
               <span class="cnt num">${num(n.count)}</span>
-              <span class="pct ${n.delta_pct >= 0 ? "up" : "dn"}">${n.delta_pct >= 0 ? "+" : ""}${n.delta_pct}%</span>
-            </div>`).join("")}
+              <span class="pct ${n.delta_pct >= 0 ? "up" : "dn"}">${n.delta_pct >= 0 ? "▲" : "▼"} ${Math.abs(n.delta_pct)}%</span>
+            </div>
+          </div>`).join("")}
+      </div>
+
+      <section class="dyn-box">
+        <div class="dyn-hd">
+          <b>Динамика за 30 дней</b>
+          <div class="legend">
+            <span><i style="background:#f59e0b"></i> посты</span>
+            <span><i style="background:#ffffff"></i> клипы</span>
+          </div>
         </div>
-      </section>
-      <section class="panel">
-        <div style="padding:14px 16px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center">
-          <b>Динамика за 30 дней</b><span style="font-size:12px;color:var(--muted)">выходы по дням</span>
-        </div>
-        <div class="bars">
-          ${(d.days || []).map((x) => {
-            const h = Math.max(4, Math.round(((x.total || 0) / maxDay) * 120));
-            return `<div class="bar-col" title="${x.day}: ${x.total} шопсов"><div class="bar-fill" style="height:${h}px"></div></div>`;
+        <div class="dyn-bars">
+          ${days.map((x) => {
+            const total = x.total || 0;
+            const clips = x.clips || 0;
+            const h = total > 0 ? Math.max(8, Math.round((total / maxDay) * 116)) : 4;
+            const clipH = total > 0 && clips > 0 ? Math.max(2, Math.round((clips / total) * h)) : 0;
+            return `<div class="dyn-col" title="${x.day}: всего ${num(total)} (посты ${num(x.posts || 0)}, клипы ${num(clips)})">
+              <span class="dyn-val num">${fmtBarVal(total)}</span>
+              <div class="dyn-stack" style="height:${h}px">
+                ${clipH ? `<div class="dyn-clip" style="height:${clipH}px"></div>` : ""}
+                <div class="dyn-post"></div>
+              </div>
+            </div>`;
           }).join("")}
         </div>
+        <div class="dyn-dates">
+          ${days.map((x, idx) => {
+            const show = idx === days.length - 1 || idx === 4 || idx === 9 || idx === 14 || idx === 19 || idx === 24;
+            const lbl = show ? `${x.day.slice(8)}.${x.day.slice(5, 7)}` : "";
+            return `<span class="${idx === days.length - 1 ? "today" : ""}">${lbl}</span>`;
+          }).join("")}
+        </div>
+        <div class="dyn-ft">Шопсы живут 30 дней. Сегодняшний день ещё не закончился — столбик вырастет. Всего: <b style="color:#cbd5e1">${num(d.days_total || days.reduce((a, b) => a + (b.total || 0), 0))}</b></div>
       </section>
-    </div>
 
-    <div class="advice-grid">
-      ${(d.advice || []).map((a) => `
-        <div class="advice-card">
-          <div class="advice-tag">${esc(a.tag)}</div>
-          <h4>${esc(a.title)}</h4>
-          <p>${esc(a.text)}</p>
-        </div>`).join("")}
-    </div>
+      <div class="advice-grid">
+        ${(d.advice || []).map((a) => `
+          <div class="advice-card">
+            <div class="advice-tag">${esc(a.tag)}</div>
+            <h4>${esc(a.title)}</h4>
+            <p>${esc(a.text)}</p>
+          </div>`).join("")}
+      </div>
 
-    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
-      <h2 style="margin:0;font-size:17px">🔥 Взлетают сейчас</h2>
-      <a class="btn sec sm" href="#/shops?show=hot">Смотреть все →</a>
-    </div>
-    <div class="grid">${(d.feed || []).slice(0, 12).map((s, i) => shopCardHtml(s, i)).join("")}</div>`;
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+        <h2 style="margin:0;font-size:17px">🔥 Взлетают сейчас</h2>
+        <a class="btn sec sm" href="#/shops?show=hot">Смотреть все →</a>
+      </div>
+      <div class="grid">${(d.feed || []).slice(0, 12).map((s, i) => shopCardHtml(s, i)).join("")}</div>`;
+    if ($("toggleNichesBtn")) $("toggleNichesBtn").onclick = () => { showAllNiches = !showAllNiches; paintToday(); };
+  };
+  paintToday();
 }
 
 window.openNiche = (name) => {

@@ -49,14 +49,25 @@ async function sbPaged(baseQuery, maxPages = 10) {
 
 async function handleToday(req, res) {
   const nowSec = Math.floor(Date.now() / 1000);
-  const since30d = nowSec - 30 * 86400;
   const since48h = nowSec - 48 * 3600;
   const since24h = nowSec - 86400;
 
-  const [recent48h, monthRows, hotFeed] = await Promise.all([
+  // Границы 30 календарных дней по МСК (UTC+3)
+  const mskOffset = 3 * 3600;
+  const mskDayStartNow = Math.floor((nowSec + mskOffset) / 86400) * 86400 - mskOffset;
+  const dayRanges = [];
+  for (let i = 29; i >= 0; i--) {
+    const start = mskDayStartNow - i * 86400;
+    const end = start + 86400;
+    const iso = new Date((start + mskOffset) * 1000).toISOString().slice(0, 10);
+    dayRanges.push({ day: iso, start, end });
+  }
+
+  const [recent48h, hotFeed, dayTotals, dayClips] = await Promise.all([
     sbPaged(`shops?select=url,title,head,grp,members,views,sn,pot,hot,date,price,stock,sku,akey,img&date=gte.${since48h}&order=date.desc`, 6),
-    sbPaged(`shops?select=date&date=gte.${since30d}&order=date.desc`, 10),
     sb(`shops?select=*&date=gte.${since48h}&order=sn.desc&limit=16`).catch(() => []),
+    Promise.all(dayRanges.map((r) => sb(`shops?select=url&date=gte.${r.start}&date=lt.${r.end}&limit=1`, { count: true }).catch(() => ({ total: 0 })))),
+    Promise.all(dayRanges.map((r) => sb(`shops?select=url&kind=eq.clip&date=gte.${r.start}&date=lt.${r.end}&limit=1`, { count: true }).catch(() => ({ total: 0 })))),
   ]);
 
   const rows48 = Array.isArray(recent48h) ? recent48h : [];
@@ -90,20 +101,14 @@ async function handleToday(req, res) {
     })
     .sort((a, b) => b.count - a.count);
 
-  const daysMap = new Map();
-  for (let i = 29; i >= 0; i--) {
-    const d = new Date((nowSec - i * 86400 + 3 * 3600) * 1000).toISOString().slice(0, 10);
-    daysMap.set(d, { day: d, posts: 0, clips: 0, total: 0 });
-  }
-  for (const r of Array.isArray(monthRows) ? monthRows : []) {
-    if (!r.date) continue;
-    const d = new Date((r.date + 3 * 3600) * 1000).toISOString().slice(0, 10);
-    const cell = daysMap.get(d);
-    if (cell) {
-      cell.posts++;
-      cell.total++;
-    }
-  }
+  let daysTotal = 0;
+  const days = dayRanges.map((r, i) => {
+    const total = Number(dayTotals[i]?.total || 0);
+    const clips = Math.min(total, Number(dayClips[i]?.total || 0));
+    const posts = Math.max(0, total - clips);
+    daysTotal += total;
+    return { day: r.day, posts, clips, total };
+  });
 
   const bestNiche = niches[0] || { name: 'Все товары', count: 0 };
   const advice = [
@@ -135,7 +140,8 @@ async function handleToday(req, res) {
       record_growth_hour: recordSn,
     },
     niches,
-    days: [...daysMap.values()],
+    days,
+    days_total: daysTotal,
     advice,
     feed: Array.isArray(hotFeed) ? hotFeed : [],
   });
