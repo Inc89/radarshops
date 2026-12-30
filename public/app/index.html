@@ -71,7 +71,9 @@ button,input,select{font:inherit;color:inherit}
 .toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}
 .search-wrap{flex:1;min-width:240px;position:relative}
 .search-wrap input{width:100%;padding-left:36px}
-.search-wrap::before{content:"🔍";position:absolute;left:12px;top:50%;transform:translateY(-50%);font-size:13px;opacity:.6;pointer-events:none}
+.search-wrap::before{content:"";position:absolute;left:12px;top:50%;transform:translateY(-50%);width:15px;height:15px;opacity:.55;pointer-events:none;background:no-repeat center/contain url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23cbd5e1' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='8'/%3E%3Cpath d='m21 21-4.3-4.3'/%3E%3C/svg%3E")}
+.i14{width:14px;height:14px;flex:none;stroke:currentColor;fill:none;stroke-width:1.85;stroke-linecap:round;stroke-linejoin:round;vertical-align:-2px}
+.i16{width:16px;height:16px;flex:none;stroke:currentColor;fill:none;stroke-width:1.85;stroke-linecap:round;stroke-linejoin:round;vertical-align:-3px}
 .tabs-row{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;align-items:center}
 .tab-btn{height:32px;padding:0 13px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--muted);font-size:12.5px;font-weight:600;cursor:pointer;transition:.15s}
 .tab-btn:hover{color:#fff;border-color:rgba(255,255,255,.2)}
@@ -134,7 +136,21 @@ button,input,select{font:inherit;color:inherit}
 .dyn-dates{display:grid;grid-template-columns:repeat(30,minmax(0,1fr));gap:6px;margin-top:8px;font-size:11px;color:#64748b;text-align:center}
 .dyn-dates .today{color:#38bdf8;font-weight:700}
 .dyn-ft{margin-top:12px;font-size:12.5px;color:var(--muted)}
-.advice-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:18px}
+.advice-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:20px}
+.advice-card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:8px;transition:.15s}
+.advice-card:hover{border-color:rgba(245,183,0,.35)}
+.advice-top{display:flex;align-items:center;gap:10px}
+.advice-ico{width:34px;height:34px;border-radius:999px;display:grid;place-items:center;flex:none}
+.advice-ico.gold{background:rgba(245,183,0,.14);color:#f5b700;border:1px solid rgba(245,183,0,.25)}
+.advice-ico.blue{background:rgba(56,189,248,.14);color:#60a5fa;border:1px solid rgba(56,189,248,.25)}
+.advice-tag{font-size:11px;font-weight:700;letter-spacing:.4px;color:#fbbf24;text-transform:uppercase;flex:1;line-height:1.3}
+.advice-tag.blue{color:#7dd3fc}
+.advice-num{font-size:12px;font-weight:700;padding:2px 9px;border-radius:999px;background:rgba(245,183,0,.14);color:#fbbf24;flex:none}
+.advice-num.blue{background:rgba(56,189,248,.14);color:#7dd3fc}
+.advice-card h4{margin:0;font-size:15px;font-weight:700;color:#fff;line-height:1.35}
+.advice-card p{margin:0;font-size:12.5px;color:var(--muted);line-height:1.45}
+.advice-link{margin-top:auto;padding-top:4px;font-size:13px;font-weight:600;color:#fbbf24;display:inline-flex;align-items:center;gap:4px}
+.advice-link.blue{color:#7dd3fc}
 @media(max-width:1020px){.niche-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.dyn-bars,.dyn-dates{gap:3px}.dyn-val{font-size:8.5px}}
 @media(max-width:640px){.niche-grid{grid-template-columns:1fr}}
 .advice-card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
@@ -364,6 +380,17 @@ async function api(url, opts) {
   return r.json();
 }
 
+const ICO = {
+  eye: `<svg class="i14" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>`,
+  flame: `<svg class="i14" viewBox="0 0 24 24"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>`,
+  users: `<svg class="i14" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>`,
+  sliders: `<svg class="i14" viewBox="0 0 24 24"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>`,
+  trend: `<svg class="i14" viewBox="0 0 24 24"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>`,
+  cal: `<svg class="i14" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="3"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>`,
+  bulb: `<svg class="i16" viewBox="0 0 24 24"><path d="M9 18h6M10 22h4M15.09 14c.18-.98.65-1.74 1.41-2.5A4.65 4.65 0 0 0 18 8 6 6 0 0 0 6 8c0 1 .23 2.23 1.5 3.5A4.61 4.61 0 0 1 8.91 14"/></svg>`,
+  bolt: `<svg class="i16" viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>`,
+};
+
 function stockBadge(stock) {
   if (stock === null || stock === undefined) return `<span class="stock-pill stock-no">Остаток: —</span>`;
   const n = Number(stock);
@@ -382,7 +409,7 @@ function shopCardHtml(s, idx) {
       </div>
       <div class="card-body">
         <div class="card-top">
-          ${s.hot ? `<span class="hot-badge">🔥 Горячий</span>` : `<span style="font-size:11px;color:var(--muted)">${ago(s.date)}</span>`}
+          ${s.hot ? `<span class="hot-badge">${ICO.flame} Горячий</span>` : `<span style="font-size:11px;color:var(--muted)">${ago(s.date)}</span>`}
           <button class="fav-btn ${isFav ? "on" : ""}" onclick="event.stopPropagation();toggleFav('shop','${esc(s.url)}',this)" title="В избранное">${isFav ? "♥" : "♡"}</button>
         </div>
         <div class="card-title" onclick="location.hash='#/shop?url=${encodeURIComponent(s.url)}'">${esc(s.title || s.head || "Шопс")}</div>
@@ -392,12 +419,12 @@ function shopCardHtml(s, idx) {
           ${stockBadge(s.stock)}
         </div>
         <div class="card-metrics" style="border-top:0;padding-top:0;margin-top:0">
-          <span class="num" style="color:#cbd5e1">👁 ${fmtCompact(s.views)}</span>
-          <span class="growth-pill num">↗ +${fmtCompact(s.sn)}/час</span>
+          <span class="num" style="color:#cbd5e1;display:inline-flex;align-items:center;gap:4px">${ICO.eye} ${fmtCompact(s.views)}</span>
+          <span class="growth-pill num" style="display:inline-flex;align-items:center;gap:4px">${ICO.trend} +${fmtCompact(s.sn)}/час</span>
         </div>
         <div class="card-foot">
           <span>Реакция: ${esc(s.reaction || "слабая")}</span>
-          ${sku ? `<button class="auth-chip" onclick="event.stopPropagation();openProductFilter('${esc(sku)}')">👥 ${s.n_auth || 1}</button>` : ""}
+          ${sku ? `<button class="auth-chip" style="display:inline-flex;align-items:center;gap:4px" onclick="event.stopPropagation();openProductFilter('${esc(sku)}')">${ICO.users} ${s.n_auth || 1}</button>` : ""}
         </div>
       </div>
     </article>`;
@@ -515,18 +542,37 @@ async function renderToday() {
         <div class="dyn-ft">Шопсы живут 30 дней. Сегодняшний день ещё не закончился — столбик вырастет. Всего: <b style="color:#cbd5e1">${num(d.days_total || days.reduce((a, b) => a + (b.total || 0), 0))}</b></div>
       </section>
 
+      <div class="sec-hd">
+        <div>
+          <h2>Советы дня</h2>
+          <p>Правила по данным каталога, без ИИ</p>
+        </div>
+      </div>
       <div class="advice-grid">
-        ${(d.advice || []).map((a) => `
-          <div class="advice-card">
-            <div class="advice-tag">${esc(a.tag)}</div>
+        ${(d.advice || []).map((a, idx) => {
+          const isBlue = idx === 2 || /ДЕЙСТВУЙТЕ/i.test(a.tag || "");
+          const cls = isBlue ? "blue" : "gold";
+          const icon = idx === 0 ? ICO.bulb : idx === 1 ? ICO.users : ICO.bolt;
+          const badgeVal = idx === 0 ? (niches[0] ? niches[0].count : "") : idx === 1 ? `${(a.title || "").match(/\d+/)?.[0] || ""}%` : num(t.hot_now);
+          const cta = idx === 0 ? `<a class="advice-link ${cls}" href="javascript:void(0)" onclick="openNiche('${esc((niches[0] && niches[0].name) || "")}')">Смотреть шопсы ниши ›</a>`
+            : idx === 1 ? `<a class="advice-link ${cls}" href="#/shops?show=hot">Смотреть горячие ›</a>`
+            : `<a class="advice-link ${cls}" href="#/products">Смотреть товары ›</a>`;
+          return `<div class="advice-card">
+            <div class="advice-top">
+              <div class="advice-ico ${cls}">${icon}</div>
+              <div class="advice-tag ${cls}">${esc(a.tag)}</div>
+              ${badgeVal ? `<span class="advice-num ${cls}">${esc(badgeVal)}</span>` : ""}
+            </div>
             <h4>${esc(a.title)}</h4>
             <p>${esc(a.text)}</p>
-          </div>`).join("")}
+            ${cta}
+          </div>`;
+        }).join("")}
       </div>
 
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
-        <h2 style="margin:0;font-size:17px">🔥 Взлетают сейчас</h2>
-        <a class="btn sec sm" href="#/shops?show=hot">Смотреть все →</a>
+        <h2 style="margin:0;font-size:17px;display:inline-flex;align-items:center;gap:8px"><span style="color:#fb923c;display:inline-flex">${ICO.flame}</span> Взлетают сейчас</h2>
+        <a class="btn sec sm" href="#/shops?show=hot">Смотреть все ›</a>
       </div>
       <div class="grid">${(d.feed || []).slice(0, 12).map((s, i) => shopCardHtml(s, i)).join("")}</div>`;
     if ($("toggleNichesBtn")) $("toggleNichesBtn").onclick = () => { showAllNiches = !showAllNiches; paintToday(); };
@@ -591,14 +637,14 @@ async function renderShops() {
     <div class="toolbar">
       <div class="search-wrap"><input class="inp" id="qShops" placeholder="Поиск по названию, тексту, группе или SKU Ozon" value="${esc(f.q)}"></div>
       <select class="inp" id="sortShops" style="width:auto">
-        <option value="growth_hour" ${f.sort === "growth_hour" ? "selected" : ""}>🔥 Взлетают (в час)</option>
-        <option value="pot" ${f.sort === "pot" ? "selected" : ""}>⚡ По потенциалу</option>
-        <option value="views" ${f.sort === "views" ? "selected" : ""}>👁 По просмотрам</option>
-        <option value="new" ${f.sort === "new" ? "selected" : ""}>🕒 Сначала новые</option>
-        <option value="price" ${f.sort === "price" ? "selected" : ""}>💰 По цене</option>
-        <option value="stock" ${f.sort === "stock" ? "selected" : ""}>📦 По остатку MPSTATS</option>
+        <option value="growth_hour" ${f.sort === "growth_hour" ? "selected" : ""}>Взлетают (в час)</option>
+        <option value="pot" ${f.sort === "pot" ? "selected" : ""}>По потенциалу</option>
+        <option value="views" ${f.sort === "views" ? "selected" : ""}>По просмотрам</option>
+        <option value="new" ${f.sort === "new" ? "selected" : ""}>Сначала новые</option>
+        <option value="price" ${f.sort === "price" ? "selected" : ""}>По цене</option>
+        <option value="stock" ${f.sort === "stock" ? "selected" : ""}>По остатку MPSTATS</option>
       </select>
-      <button class="btn sec" id="openFilterBtn">⚙ Фильтры</button>
+      <button class="btn sec" id="openFilterBtn">${ICO.sliders} Фильтры</button>
     </div>
     <div class="tabs-row" id="dayTabs">
       ${f.sku ? `<button class="tab-btn on" id="clearSkuBtn" title="Сбросить фильтр по товару">Товар: ${esc(f.sku)} ✕</button>` : ""}
@@ -648,11 +694,11 @@ async function renderProducts() {
     <div class="toolbar">
       <div class="search-wrap"><input class="inp" id="qProd" placeholder="Поиск товара по названию или SKU" value="${esc(f.q)}"></div>
       <select class="inp" id="sortProd" style="width:auto">
-        <option value="potential" ${f.sort === "potential" ? "selected" : ""}>⚡ По потенциалу</option>
-        <option value="shops" ${f.sort === "shops" ? "selected" : ""}>🔥 Больше всего шопсов</option>
-        <option value="views" ${f.sort === "views" ? "selected" : ""}>👁 По просмотрам</option>
-        <option value="stock" ${f.sort === "stock" ? "selected" : ""}>📦 По остатку</option>
-        <option value="price" ${f.sort === "price" ? "selected" : ""}>💰 По цене</option>
+        <option value="potential" ${f.sort === "potential" ? "selected" : ""}>По потенциалу</option>
+        <option value="shops" ${f.sort === "shops" ? "selected" : ""}>Больше всего шопсов</option>
+        <option value="views" ${f.sort === "views" ? "selected" : ""}>По просмотрам</option>
+        <option value="stock" ${f.sort === "stock" ? "selected" : ""}>По остатку MPSTATS</option>
+        <option value="price" ${f.sort === "price" ? "selected" : ""}>По цене</option>
       </select>
       <label class="btn sec sm" style="cursor:pointer"><input type="checkbox" id="pOnlyStock" ${f.only_stock ? "checked" : ""}> Только с остатком</label>
     </div>
@@ -680,7 +726,7 @@ async function renderProducts() {
           <div class="card-metrics">
             ${x.price ? `<span class="price-tag">${rub(x.price)}</span>` : ""}
             ${stockBadge(x.stock)}
-            <span class="num" style="color:#cbd5e1">👁 ${fmtCompact(x.views)}</span>
+            <span class="num" style="color:#cbd5e1;display:inline-flex;align-items:center;gap:4px">${ICO.eye} ${fmtCompact(x.views)}</span>
           </div>
           <div class="card-foot">
             <span>${x.shops_count} шопсов · ${x.communities_count} каналов ${x.new_24h ? `(+${x.new_24h} за 24ч)` : ""}</span>
@@ -1101,7 +1147,7 @@ async function renderMy(forceFetch = false) {
         ${[["today", "Сегодня"], ["24h", "24 ч"], ["7d", "7 дней"], ["30d", "30 дней"], ["all", "Всё время"]].map(([k, lbl]) =>
           `<button type="button" class="seg-btn ${m.period === k ? "on" : ""}" data-mp="${k}">${lbl}</button>`).join("")}
       </div>
-      <button type="button" class="btn sec sm" id="myDatesBtn" style="height:40px;border-radius:12px">📅 Даты</button>
+      <button type="button" class="btn sec sm" id="myDatesBtn" style="height:40px;border-radius:12px">${ICO.cal} Даты</button>
       <div class="seg-box" id="myModeBox">
         <button type="button" class="seg-btn ${m.mode === "gain" ? "on" : ""}" data-mm="gain">Прирост</button>
         <button type="button" class="seg-btn ${m.mode === "published" ? "on" : ""}" data-mm="published">Опубликованные</button>
