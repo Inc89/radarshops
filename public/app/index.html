@@ -767,8 +767,44 @@ async function renderShopDetail(shopUrl) {
 }
 
 let myCached = null;
+let myExtVer = null;
+let mySyncNote = "";
+let myAutoSyncedAt = 0;
+
+window.addEventListener("message", (ev) => {
+  const d = ev.data;
+  if (!d || typeof d !== "object") return;
+  if (d.source === "sr-ext-ready") {
+    myExtVer = d.version || "1.4+";
+  }
+  if (d.source === "sr-site-sync-done") {
+    const syncBtn = $("mySyncNowBtn");
+    if (syncBtn) { syncBtn.disabled = false; syncBtn.textContent = "⟳ Синхронизировать сейчас"; }
+    if (d.ok && !d.cached) {
+      mySyncNote = "";
+      if ((location.hash || "").startsWith("#/my")) renderMy(true);
+    } else if (d.adbloggerAuth) {
+      mySyncNote = "Войдите в кабинет adblogger.vk.ru в этом браузере, чтобы расширение смогло забирать свежие данные.";
+      const nt = $("mySyncStatusTxt");
+      if (nt) nt.textContent = mySyncNote;
+    } else if (!d.ok && d.error && !d.auto) {
+      mySyncNote = `Ошибка синхронизации: ${d.error}`;
+      const nt = $("mySyncStatusTxt");
+      if (nt) nt.textContent = mySyncNote;
+    }
+  }
+});
+
+function requestExtSync(auto = false) {
+  window.postMessage({ source: "sr-site-sync-req", auto }, "*");
+}
+
 async function renderMy(forceFetch = false) {
   $("pageTitle").textContent = "Мои шопсы";
+  if (Date.now() - myAutoSyncedAt > 60 * 1000) {
+    myAutoSyncedAt = Date.now();
+    requestExtSync(true);
+  }
   if (!myCached || forceFetch) {
     $("view").innerHTML = `<div class="panel" style="padding:24px;color:var(--muted)">Загружаю статистику AdBlogger…</div>`;
     myCached = await api("/auth/api/ext/me");
@@ -976,9 +1012,10 @@ async function renderMy(forceFetch = false) {
   $("view").innerHTML = `
     <div class="notice-bar">
       <span class="ico">i</span>
-      <span style="flex:1">${d.sync
-        ? `Синхронизация активна: <b>${esc(d.sync.ab_name || "AdBlogger")}</b> · обновлено ${ago(d.sync.last)}. Расширение автоматически подтягивает клики, заказы и доход.`
-        : `Чтобы видеть клики, заказы и доход, поставьте расширение и откройте кабинет adblogger.vk.ru — заявки подтянутся сами.`}</span>
+      <span style="flex:1" id="mySyncStatusTxt">${mySyncNote ? esc(mySyncNote) : (d.sync
+        ? `Синхронизация активна${myExtVer ? ` (v${esc(myExtVer)})` : ""}: <b>${esc(d.sync.ab_name || "AdBlogger")}</b> · обновлено ${ago(d.sync.last)}. Автообновление каждые 5 мин и при открытии вкладки.`
+        : `Чтобы видеть клики, заказы и доход, поставьте расширение и войдите в кабинет adblogger.vk.ru — заявки подтянутся сами.`)}</span>
+      <button type="button" class="btn sec sm" id="mySyncNowBtn">⟳ Синхронизировать сейчас</button>
       <a href="/extension/radarshops-extension.zip" download style="font-weight:700">Скачать расширение</a>
     </div>
 
@@ -1009,6 +1046,23 @@ async function renderMy(forceFetch = false) {
 
     ${tabBody}`;
 
+  if ($("mySyncNowBtn")) $("mySyncNowBtn").onclick = () => {
+    const b = $("mySyncNowBtn");
+    b.disabled = true;
+    b.textContent = "Синхронизирую…";
+    if (!myExtVer) {
+      renderMy(true);
+      setTimeout(() => {
+        if ($("mySyncNowBtn") && $("mySyncNowBtn").disabled) {
+          $("mySyncNowBtn").disabled = false;
+          $("mySyncNowBtn").textContent = "⟳ Синхронизировать сейчас";
+          const nt = $("mySyncStatusTxt");
+          if (nt) nt.textContent = "Обновите расширение «Шопс Радар» до v1.4.2 в chrome://extensions (кнопка ↻) и перезагрузите эту страницу.";
+        }
+      }, 1500);
+    }
+    requestExtSync(false);
+  };
   $("mySubtabs").querySelectorAll("[data-mt]").forEach((b) => (b.onclick = () => { m.tab = b.dataset.mt; renderMy(false); }));
   $("myPeriodBox").querySelectorAll("[data-mp]").forEach((b) => (b.onclick = () => { m.period = b.dataset.mp; m.showDates = false; renderMy(false); }));
   $("myModeBox").querySelectorAll("[data-mm]").forEach((b) => (b.onclick = () => { m.mode = b.dataset.mm; renderMy(false); }));
@@ -1133,7 +1187,13 @@ async function route() {
 }
 
 $("mobMenu").onclick = () => $("sidebar").classList.toggle("open");
-$("refreshBtn").onclick = () => route();
+$("refreshBtn").onclick = () => {
+  if ((location.hash || "").startsWith("#/my")) {
+    requestExtSync(false);
+    return renderMy(true);
+  }
+  return route();
+};
 window.addEventListener("hashchange", route);
 
 (async function init() {

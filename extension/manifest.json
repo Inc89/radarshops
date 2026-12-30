@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Шопс Радар",
   "short_name": "Шопс Радар",
-  "version": "1.4.1",
+  "version": "1.4.2",
   "homepage_url": "https://radarshops-live.vercel.app/app/my/",
   "description": "Статистика шопсов VK AdBlogger: доход, клики, заказы, заявки по пабликам и синхронизация с кабинетом radarshops-live.vercel.app",
   "icons": {
@@ -13,7 +13,8 @@
   },
   "permissions": [
     "storage",
-    "alarms"
+    "alarms",
+    "declarativeNetRequestWithHostAccess"
   ],
   "host_permissions": [
     "https://adblogger.vk.ru/*",
@@ -37,6 +38,15 @@
       "js": [
         "api.js",
         "content.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://radarshops-live.vercel.app/*"
+      ],
+      "js": [
+        "site_bridge.js"
       ],
       "run_at": "document_idle"
     }
