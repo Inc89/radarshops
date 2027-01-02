@@ -1024,7 +1024,7 @@ let myCached = null;
 let myExtVer = null;
 let mySyncNote = "";
 let myAutoSyncedAt = 0;
-const adbStockRequested = new Set();
+const adbStockRequested = new Map();
 const adbStockPending = new Set();
 const adbStockLocalCache = new Map();
 const needsStockFetch = (x) => {
@@ -1067,7 +1067,7 @@ function applyAdbStockToDom(sku, info) {
   }
 }
 
-let adbSyncCallback = null;
+let adbSyncTimer = 0;
 function setAdbNote(txt) {
   const el = $("adbSyncNote");
   if (!el) return;
@@ -1084,28 +1084,40 @@ function visibleGridSkus() {
   return [...set];
 }
 
+function resetAdbSyncBtn() {
+  clearTimeout(adbSyncTimer);
+  const b = $("adbSyncCatalogBtn");
+  if (b) { b.disabled = false; b.textContent = "⟳ Остатки AdBlogger"; }
+}
+
 function triggerAdbCatalogSync(onDone) {
   const b = $("adbSyncCatalogBtn");
   if (!myExtVer) {
-    setAdbNote("Расширение «Шопс Завод» не отвечает — обновите его до v2.3.8+ в chrome://extensions и обновите вкладку.");
+    setAdbNote("Расширение «Шопс Завод» не отвечает — обновите его до v2.3.9+ в chrome://extensions (↻) и перезагрузите эту вкладку (F5).");
     return;
   }
-  if (b) { b.disabled = true; b.textContent = "Обновляю AdBlogger…"; }
-  setAdbNote("Загружаю свежие остатки товаров из VK AdBlogger…");
-  adbSyncCallback = onDone || null;
   const vis = visibleGridSkus();
-  if (vis.length) requestAdbStocks(vis, true);
-  window.postMessage({ source: "sr-adb-catalog-sync-req" }, "*");
+  if (b) { b.disabled = true; b.textContent = "Обновляю…"; }
+  setAdbNote(vis.length ? `Запрашиваю остатки для ${vis.length} товаров в VK AdBlogger…` : "Сканирую свежие остатки из каталога VK AdBlogger…");
+  adbSyncCallback = onDone || null;
+  clearTimeout(adbSyncTimer);
+  adbSyncTimer = setTimeout(() => {
+    resetAdbSyncBtn();
+    setAdbNote("Превышено время ожидания ответа от расширения. Убедитесь, что открыта/авторизована вкладка adblogger.vk.ru, и обновите расширение до v2.3.9.");
+  }, 15000);
+  window.postMessage({ source: "sr-adb-catalog-sync-req", skus: vis }, "*");
 }
 
 function requestAdbStocks(skus, force = false) {
   const list = [...new Set((skus || []).map((x) => String(x || "").trim()).filter((x) => /^\d{4,}$/.test(x)))];
   const fresh = [];
+  const nowMs = Date.now();
   for (const s of list) {
     const cached = !force ? adbStockLocalCache.get(s) : null;
     if (cached) applyAdbStockToDom(s, cached);
-    if (force || !adbStockRequested.has(s)) {
-      adbStockRequested.add(s);
+    const prevAt = adbStockRequested.get(s) || 0;
+    if (force || (!adbStockLocalCache.has(s) && nowMs - prevAt > 30000)) {
+      adbStockRequested.set(s, nowMs);
       adbStockPending.add(s);
       fresh.push(s);
     }
@@ -1141,8 +1153,7 @@ window.addEventListener("message", (ev) => {
     }
   }
   if (d.source === "sr-adb-catalog-sync-res") {
-    const b = $("adbSyncCatalogBtn");
-    if (b) { b.disabled = false; b.textContent = "⟳ Остатки AdBlogger"; }
+    resetAdbSyncBtn();
     if (d.stocks && typeof d.stocks === "object") {
       for (const [sku, info] of Object.entries(d.stocks)) {
         if (!info) continue;
@@ -1151,12 +1162,18 @@ window.addEventListener("message", (ev) => {
       }
     }
     if (d.adbloggerAuth) {
-      setAdbNote("Войдите в adblogger.vk.ru в этом браузере, чтобы загрузить актуальные остатки.");
+      setAdbNote("Войдите в adblogger.vk.ru в этом браузере (или откройте вкладку с кабинетом), чтобы загрузить актуальные остатки.");
     } else if (d.ok) {
-      setAdbNote(`AdBlogger: получено ${num(d.count || 0)} товаров, обновлено в базе ${num(d.updated || 0)} SKU.`);
+      const cnt = Number(d.count || 0);
+      const upd = Number(d.updated || 0);
+      if (cnt === 0) {
+        setAdbNote("AdBlogger вернул 0 совпадений для текущих SKU (возможно, товар снят с рекламы или не найден в каталоге выбранных площадок).");
+      } else {
+        setAdbNote(`AdBlogger: получено ${num(cnt)} SKU, сохранено в базе ${num(upd)}.`);
+      }
       const cb = adbSyncCallback;
       adbSyncCallback = null;
-      if (typeof cb === "function") cb();
+      if (typeof cb === "function" && cnt > 0) cb();
     } else {
       setAdbNote(`Ошибка синхронизации AdBlogger: ${d.error || "попробуйте позже"}`);
     }
@@ -1617,6 +1634,7 @@ $("refreshBtn").onclick = () => {
 window.addEventListener("hashchange", route);
 
 (async function init() {
+  window.postMessage({ source: "sr-ext-ping" }, "*");
   const qs = new URLSearchParams(location.search);
   const authErr = qs.get("auth_err") || "";
   if (authErr) {

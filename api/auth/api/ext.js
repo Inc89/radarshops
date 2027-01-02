@@ -138,6 +138,26 @@ module.exports = async (req, res) => {
       return send(res, 200, { ok: true, results });
     }
 
+    if (urlObj.pathname.endsWith('/stock') && urlObj.searchParams.get('stale') === '1') {
+      const nowSec = Math.floor(Date.now() / 1000);
+      const staleBefore = nowSec - 4 * 3600;
+      const since72h = nowSec - 72 * 3600;
+      const rows = await sb(
+        `shops?select=sku,akey,stock,stock_updated_at&date=gte.${since72h}&or=(stock.is.null,stock.eq.700,stock_updated_at.is.null,stock_updated_at.lt.${staleBefore})&order=pot.desc&limit=120`
+      ).catch(() => []);
+      const seen = new Set();
+      const skus = [];
+      for (const r of Array.isArray(rows) ? rows : []) {
+        const s = String(r.sku || r.akey || '').replace(/\D/g, '');
+        if (/^\d{5,14}$/.test(s) && !seen.has(s)) {
+          seen.add(s);
+          skus.push(s);
+          if (skus.length >= 20) break;
+        }
+      }
+      return send(res, 200, { ok: true, skus });
+    }
+
     const stockSku = String(urlObj.searchParams.get('sku') || '').trim();
     if (urlObj.pathname.endsWith('/stock') || /^\d{5,14}$/.test(stockSku)) {
       if (!/^\d{5,14}$/.test(stockSku)) {
