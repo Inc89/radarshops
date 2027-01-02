@@ -95,6 +95,17 @@ body:not(.locked) #login-screen,body.locked .top .nav-in{display:none!important}
 </div></div>
 <div class="wrap">
   <section class="card">
+    <h2>Автономная синхронизация цен и остатков (VK AdBlogger 24/7)</h2>
+    <div id="adb-status-box" style="color:var(--muted);font-size:13px;margin-bottom:10px">Загрузка статуса…</div>
+    <div class="row">
+      <input id="adb-cookie-inp" placeholder="Необязательно: вставьте Cookie adblogger.vk.ru (или JSON) — расширение v2.4.0 передаёт её автоматически">
+      <button class="btn" onclick="saveAdbSession()">Сохранить</button>
+      <button class="btn pos" onclick="checkAdbSession()">Проверить сессию</button>
+    </div>
+    <div id="adb-msg" class="msg" style="margin:0"></div>
+  </section>
+
+  <section class="card">
     <h2>Авторизация VK ID и Администраторы</h2>
     <div style="color:var(--muted);font-size:13px;margin-bottom:10px">
       Redirect URI для кабинета <a href="https://id.vk.ru/about/business" target="_blank" rel="noopener">id.vk.ru</a>:
@@ -399,6 +410,42 @@ async function removeAdminUid(uid) {
   const res = await keysApi('/api/admin/keys?action=vkid', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ remove_admin_uid: String(uid) }) });
   if (res) { vkMsg(`Права администратора для VK ID ${uid} сняты`); loadVkAuth(); }
 }
+function adbMsg(t) { document.getElementById('adb-msg').textContent = t || ''; }
+async function loadAdbSession() {
+  const res = await keysApi('/api/admin/keys?action=adblogger');
+  if (!res) return;
+  const stMap = {
+    ok: '<b style="color:var(--pos)">Активна (24/7 автосинхронизация работает)</b>',
+    expired: '<b style="color:var(--neg)">Сессия истекла — откройте adblogger.vk.ru с расширением v2.4.0 или вставьте новую Cookie</b>',
+    missing: '<b style="color:var(--gold)">Не настроена — войдите как Админ с расширением v2.4.0 или вставьте Cookie вручную</b>',
+    error: '<b style="color:var(--neg)">Ошибка проверки</b>',
+  };
+  const info = [
+    stMap[res.status] || esc(res.status),
+    res.account_name ? `площадка: <b>${esc(res.account_name)}</b> (ID ${esc(res.pad_id || '—')})` : (res.pad_id ? `padID: ${esc(res.pad_id)}` : ''),
+    res.last_sync_at ? `облачный прогон: ${esc(fmtDate(res.last_sync_at))} (проверено ${Number(res.checked_skus || 0)}, обновлено ${Number(res.updated_skus || 0)} SKU)` : 'облачный прогон ещё не запускался',
+    res.last_error ? `<span style="color:var(--neg)">ошибка: ${esc(res.last_error)}</span>` : '',
+  ].filter(Boolean).join(' · ');
+  document.getElementById('adb-status-box').innerHTML = info;
+}
+async function saveAdbSession() {
+  const cookie = document.getElementById('adb-cookie-inp').value.trim();
+  if (!cookie) { adbMsg('Вставьте Cookie строку или JSON экспорт с adblogger.vk.ru'); return; }
+  const res = await keysApi('/api/admin/keys?action=adblogger', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ cookie }) });
+  if (res) {
+    document.getElementById('adb-cookie-inp').value = '';
+    adbMsg(res.ok ? `Сессия сохранена и подтверждена (${res.account_name || res.pad_id})` : `Сессия сохранена, но ответ AdBlogger: ${res.error}`);
+    loadAdbSession();
+  }
+}
+async function checkAdbSession() {
+  adbMsg('Проверяю соединение с AdBlogger…');
+  const res = await keysApi('/api/admin/keys?action=adblogger_check', { method:'POST' });
+  if (res) {
+    adbMsg(res.ok ? `OK: площадка ${res.account_name || res.pad_id}` : `Ошибка: ${res.error}`);
+    loadAdbSession();
+  }
+}
 // Сначала проверяем вход; данные админки грузим только после него.
 async function start() {
   const ok = await keysApi('/api/admin/keys');
@@ -406,6 +453,7 @@ async function start() {
   load();
   loadKeys();
   loadVkAuth();
+  loadAdbSession();
 }
 migrateToken().then(start);
 </script>

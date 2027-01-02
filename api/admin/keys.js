@@ -15,13 +15,61 @@ function originOf(req) {
   return `${proto}://${host}`;
 }
 
+function parseCookieInput(raw) {
+  const txt = String(raw || '').trim();
+  if (!txt) return '';
+  if (txt.startsWith('[') || txt.startsWith('{')) {
+    try {
+      const parsed = JSON.parse(txt);
+      const arr = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.cookies) ? parsed.cookies : []);
+      if (arr.length) {
+        const map = new Map();
+        for (const c of arr) {
+          if (c && c.name && c.value !== undefined) map.set(String(c.name), String(c.value));
+        }
+        if (map.size) return [...map.entries()].map(([k, v]) => `${k}=${v}`).join('; ');
+      }
+    } catch {}
+  }
+  return txt.replace(/^cookie:\s*/i, '').replace(/[\r\n]+/g, ' ').trim();
+}
+
+async function testAdBloggerCookie(cookie, explicitPadId = '') {
+  if (!cookie) return { ok: false, status: 'missing', error: 'Cookie не задана' };
+  try {
+    const r = await fetch('https://adblogger.vk.ru/api/v1/author/soco/pad', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Origin: 'https://adblogger.vk.ru',
+        Referer: 'https://adblogger.vk.ru/app/ad-products/catalog',
+        Cookie: cookie,
+        'X-Request-Id': Math.random().toString(36).slice(2, 11),
+      },
+      body: JSON.stringify({ limit: 50, offset: 0 }),
+    });
+    if (r.status === 401 || r.status === 403) {
+      return { ok: false, status: 'expired', error: `HTTP ${r.status}: сессия истекла` };
+    }
+    if (!r.ok) return { ok: false, status: 'error', error: `HTTP ${r.status}` };
+    const j = await r.json().catch(() => ({}));
+    const items = (j && (j.items || j.pads)) || [];
+    const active = items.find((p) => p && p.id && !p.isMonetizerBlocked) || items[0];
+    const padId = explicitPadId || (active && active.id ? String(active.id) : '');
+    if (!padId) return { ok: false, status: 'error', error: 'Нет доступных площадок в кабинете' };
+    return { ok: true, status: 'ok', padId, padsCount: items.length, accountName: active && active.name ? String(active.name) : '' };
+  } catch (e) {
+    return { ok: false, status: 'error', error: e.message };
+  }
+}
+
 module.exports = async (req, res) => {
   try {
     const action = new URL(req.url, 'http://localhost').searchParams.get('action') || '';
 
     // Вход по ADMIN_TOKEN или cookie
     if (action === 'login' && req.method === 'POST') {
-      cors(res);
+      cors(res, req);
       const expected = process.env.ADMIN_TOKEN || '';
       if (!expected) return send(res, 503, { ok: false, error: 'ADMIN_TOKEN не задан в Vercel' });
       const password = String(readBody(req).password || '').trim();
@@ -38,6 +86,71 @@ module.exports = async (req, res) => {
     }
 
     if (!(await requireAdminAny(req, res))) return;
+
+    if (action === 'adblogger' || action === 'adblogger_check') {
+      const rows = await sb('settings?key=eq.adblogger_session&select=value&limit=1').catch(() => []);
+      const cur = (Array.isArray(rows) && rows[0]?.value && typeof rows[0].value === 'object') ? rows[0].value : {};
+      const cookie = String(cur.cookie || process.env.ADBLOGGER_COOKIE || '').trim();
+
+      if (req.method === 'GET' && action === 'adblogger') {
+        return send(res, 200, {
+          ok: true,
+          has_cookie: !!cookie,
+          status: cookie ? (cur.status || 'ok') : 'missing',
+          pad_id: cur.pad_id || '',
+          account_name: cur.account_name || '',
+          updated_at: cur.updated_at || '',
+          last_sync_at: cur.last_sync_at || '',
+          last_error: cur.last_error || '',
+          checked_skus: cur.checked_skus || 0,
+          updated_skus: cur.updated_skus || 0,
+        });
+      }
+
+      if (req.method === 'POST' && action === 'adblogger_check') {
+        const chk = await testAdBloggerCookie(cookie, cur.pad_id || '');
+        const nextVal = {
+          ...cur,
+          cookie,
+          status: chk.status,
+          pad_id: chk.padId || cur.pad_id || '',
+          account_name: chk.accountName || cur.account_name || '',
+          last_error: chk.error || '',
+        };
+        await sb('settings?on_conflict=key', {
+          method: 'POST',
+          headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+          body: { key: 'adblogger_session', value: nextVal, updated_at: new Date().toISOString() },
+        });
+        return send(res, 200, { ok: chk.ok, status: chk.status, pad_id: nextVal.pad_id, account_name: nextVal.account_name, error: chk.error || '' });
+      }
+
+      if (req.method === 'POST' && action === 'adblogger') {
+        const body = readBody(req);
+        const parsedCookie = parseCookieInput(body.cookie);
+        const nextCookie = parsedCookie || cookie;
+        const explicitPad = body.pad_id !== undefined ? String(body.pad_id || '').replace(/\D/g, '') : (cur.pad_id || '');
+        if (!nextCookie) return send(res, 400, { ok: false, error: 'Вставьте Cookie из браузера или JSON-экспорт' });
+        const chk = await testAdBloggerCookie(nextCookie, explicitPad);
+        const nextVal = {
+          ...cur,
+          cookie: nextCookie,
+          status: chk.status,
+          pad_id: chk.padId || explicitPad || '',
+          account_name: chk.accountName || cur.account_name || '',
+          last_error: chk.error || '',
+          updated_at: new Date().toISOString(),
+        };
+        await sb('settings?on_conflict=key', {
+          method: 'POST',
+          headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+          body: { key: 'adblogger_session', value: nextVal, updated_at: new Date().toISOString() },
+        });
+        return send(res, 200, { ok: chk.ok, status: chk.status, pad_id: nextVal.pad_id, account_name: nextVal.account_name, error: chk.error || '' });
+      }
+
+      return send(res, 405, { ok: false, error: 'Method not allowed' });
+    }
 
     if (action === 'vkid') {
       const cfg = await getVkAuthConfig();

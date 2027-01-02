@@ -9,7 +9,7 @@ function readBody(req) {
 }
 
 module.exports = async (req, res) => {
-  cors(res);
+  cors(res, req);
   if (req.method === 'OPTIONS') {
     res.statusCode = 204;
     return res.end();
@@ -17,6 +17,35 @@ module.exports = async (req, res) => {
 
   try {
     const urlObj = new URL(req.url, 'http://localhost');
+
+    if (urlObj.pathname.endsWith('/adb-session')) {
+      if (req.method !== 'POST') return send(res, 405, { ok: false, error: 'Method not allowed' });
+      if (!(await isAdminSession(req))) {
+        return send(res, 401, { ok: false, error: 'Нужен вход администратора на сайте' });
+      }
+      const body = readBody(req);
+      const cookie = String(body.cookie || '').trim();
+      if (!cookie || cookie.length < 15) {
+        return send(res, 400, { ok: false, error: 'Empty cookie' });
+      }
+      const rows = await sb('settings?key=eq.adblogger_session&select=value&limit=1').catch(() => []);
+      const prev = (Array.isArray(rows) && rows[0]?.value && typeof rows[0].value === 'object') ? rows[0].value : {};
+      const nextVal = {
+        ...prev,
+        cookie,
+        pad_id: body.padId ? String(body.padId).replace(/\D/g, '') : (prev.pad_id || ''),
+        account_name: body.accountName ? String(body.accountName).slice(0, 120) : (prev.account_name || ''),
+        status: 'ok',
+        last_error: '',
+        updated_at: new Date().toISOString(),
+      };
+      await sb('settings?on_conflict=key', {
+        method: 'POST',
+        headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+        body: { key: 'adblogger_session', value: nextVal, updated_at: new Date().toISOString() },
+      });
+      return send(res, 200, { ok: true, status: 'ok' });
+    }
 
     if (urlObj.pathname.endsWith('/stock-save')) {
       if (req.method !== 'POST') return send(res, 405, { ok: false, error: 'Method not allowed' });

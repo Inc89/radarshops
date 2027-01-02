@@ -1127,11 +1127,24 @@ function requestAdbStocks(skus, force = false) {
   }
 }
 
+function isVerOlder(cur, minVer) {
+  const a = String(cur || "").split(".").map((n) => parseInt(n, 10) || 0);
+  const b = String(minVer || "").split(".").map((n) => parseInt(n, 10) || 0);
+  for (let i = 0; i < 3; i++) {
+    if ((a[i] || 0) < (b[i] || 0)) return true;
+    if ((a[i] || 0) > (b[i] || 0)) return false;
+  }
+  return false;
+}
+
 window.addEventListener("message", (ev) => {
   const d = ev.data;
   if (!d || typeof d !== "object") return;
   if (d.source === "sr-ext-ready") {
     myExtVer = d.version || "1.4+";
+    if (isVerOlder(myExtVer, "2.4.0")) {
+      setAdbNote(`У вас в браузере загружена устаревшая версия расширения (v${myExtVer}). Откройте chrome://extensions, загрузите папку D:\\1ПРОЕКТЫ\\ШОПС ЗАВОД\\extension и нажмите ↻ — актуальная версия 2.4.0.`);
+    }
     if (adbStockPending.size) {
       const pend = [...adbStockPending];
       for (let i = 0; i < pend.length; i += 8) {
