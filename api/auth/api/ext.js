@@ -36,6 +36,10 @@ module.exports = async (req, res) => {
           if (it.price !== null && it.price !== undefined && Number(it.price) > 0) {
             patch.price = Math.round(Number(it.price));
           }
+          const oldP = Number(it.oldPrice ?? it.old_price ?? 0);
+          if (Number.isFinite(oldP) && oldP > (patch.price || 0)) {
+            patch.old_price = Math.round(oldP);
+          }
           if (patch.stock === undefined && patch.price === undefined) return;
           await sb(`shops?or=(sku.eq.${encodeURIComponent(sku)},akey.eq.${encodeURIComponent(sku)})`, {
             method: 'PATCH',
