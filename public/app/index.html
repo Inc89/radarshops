@@ -1027,10 +1027,25 @@ let myAutoSyncedAt = 0;
 const adbStockRequested = new Set();
 const adbStockPending = new Set();
 const adbStockLocalCache = new Map();
-const needsStockFetch = (x) => (x.sku || x.akey) && (x.stock === null || x.stock === undefined || Number(x.stock) === 700);
+const needsStockFetch = (x) => {
+  if (!(x.sku || x.akey)) return false;
+  if (x.stock === null || x.stock === undefined || Number(x.stock) === 700) return true;
+  const upd = Number(x.stock_updated_at || 0);
+  return !upd || (Date.now() / 1000 - upd) > 4 * 3600;
+};
 
 function applyAdbStockToDom(sku, info) {
   const safeSku = typeof CSS !== "undefined" && CSS.escape ? CSS.escape(sku) : sku.replace(/"/g, "");
+  const nowSec = Math.floor(Date.now() / 1000);
+  for (const s of state.shopsList) {
+    if (String(s.sku || s.akey || "") === sku) {
+      if (info.stock !== null && info.stock !== undefined && Number.isFinite(Number(info.stock))) {
+        s.stock = Number(info.stock);
+        s.stock_updated_at = nowSec;
+      }
+      if (info.price > 0) s.price = Number(info.price);
+    }
+  }
   if (info.stock !== null && info.stock !== undefined && Number.isFinite(Number(info.stock))) {
     const n = Number(info.stock);
     document.querySelectorAll(`[data-adb-sku="${safeSku}"]`).forEach((el) => {
@@ -1060,32 +1075,43 @@ function setAdbNote(txt) {
   el.style.display = txt ? "block" : "none";
 }
 
+function visibleGridSkus() {
+  const set = new Set();
+  document.querySelectorAll("[data-adb-sku]").forEach((el) => {
+    const s = String(el.getAttribute("data-adb-sku") || "").trim();
+    if (/^\d{5,14}$/.test(s)) set.add(s);
+  });
+  return [...set];
+}
+
 function triggerAdbCatalogSync(onDone) {
   const b = $("adbSyncCatalogBtn");
   if (!myExtVer) {
-    setAdbNote("Расширение «Шопс Завод» не отвечает — обновите его до v2.3.7+ в chrome://extensions и обновите вкладку.");
+    setAdbNote("Расширение «Шопс Завод» не отвечает — обновите его до v2.3.8+ в chrome://extensions и обновите вкладку.");
     return;
   }
   if (b) { b.disabled = true; b.textContent = "Обновляю AdBlogger…"; }
   setAdbNote("Загружаю свежие остатки товаров из VK AdBlogger…");
   adbSyncCallback = onDone || null;
+  const vis = visibleGridSkus();
+  if (vis.length) requestAdbStocks(vis, true);
   window.postMessage({ source: "sr-adb-catalog-sync-req" }, "*");
 }
 
-function requestAdbStocks(skus) {
+function requestAdbStocks(skus, force = false) {
   const list = [...new Set((skus || []).map((x) => String(x || "").trim()).filter((x) => /^\d{4,}$/.test(x)))];
   const fresh = [];
   for (const s of list) {
-    const cached = adbStockLocalCache.get(s);
+    const cached = !force ? adbStockLocalCache.get(s) : null;
     if (cached) applyAdbStockToDom(s, cached);
-    if (!adbStockRequested.has(s)) {
+    if (force || !adbStockRequested.has(s)) {
       adbStockRequested.add(s);
       adbStockPending.add(s);
       fresh.push(s);
     }
   }
   for (let i = 0; i < fresh.length; i += 8) {
-    window.postMessage({ source: "sr-adb-stock-req", skus: fresh.slice(i, i + 8) }, "*");
+    window.postMessage({ source: "sr-adb-stock-req", skus: fresh.slice(i, i + 8), force: !!force }, "*");
   }
 }
 

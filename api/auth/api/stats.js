@@ -173,7 +173,7 @@ async function handleProducts(req, res, isAuthed) {
 
   const nowSec = Math.floor(Date.now() / 1000);
   const since24h = nowSec - 86400;
-  let filter = 'select=url,sku,akey,title,head,img,price,old_price,stock,views,sn,pot,grp,date&order=date.desc';
+  let filter = 'select=url,sku,akey,title,head,img,price,old_price,stock,stock_updated_at,views,sn,pot,grp,date&order=date.desc';
   if (day > 0) filter += `&date=gte.${nowSec - day * 86400}`;
   const rows = await sbPaged(`shops?${filter}`, 12);
 
@@ -192,6 +192,7 @@ async function handleProducts(req, res, isAuthed) {
         price: r.price > 0 ? r.price : null,
         old_price: r.old_price > 0 ? r.old_price : null,
         stock: r.stock !== undefined && r.stock !== null ? r.stock : null,
+        stock_updated_at: r.stock_updated_at || 0,
         ozon_url: ozonUrl(r),
         shops_count: 0,
         communities: new Set(),
@@ -220,7 +221,13 @@ async function handleProducts(req, res, isAuthed) {
     p.max_sn = Math.max(p.max_sn, r.sn || 0);
     p.last_published = Math.max(p.last_published, r.date || 0);
     if (p.price === null && r.price > 0) p.price = r.price;
-    if (p.stock === null && r.stock !== undefined && r.stock !== null) p.stock = r.stock;
+    if (p.stock === null && r.stock !== undefined && r.stock !== null) {
+      p.stock = r.stock;
+      p.stock_updated_at = r.stock_updated_at || 0;
+    } else if (r.stock_updated_at && Number(r.stock_updated_at) > (p.stock_updated_at || 0) && r.stock !== undefined && r.stock !== null) {
+      p.stock = r.stock;
+      p.stock_updated_at = Number(r.stock_updated_at);
+    }
   }
 
   let list = [...byKey.values()].map((p) => {
@@ -235,6 +242,7 @@ async function handleProducts(req, res, isAuthed) {
       price: p.price,
       old_price: p.old_price,
       stock: p.stock,
+      stock_updated_at: p.stock_updated_at || 0,
       ozon_url: p.ozon_url,
       shops_count: p.shops_count,
       communities_count: commCount,
